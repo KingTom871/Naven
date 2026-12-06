@@ -1,6 +1,6 @@
 // Package config 负责解析运行根目录、读写库登记表（work/config.json）。
 //
-// 目录约定（与上一代 Python 版保持一致，便于直接接管已有工作区）：
+// 目录约定：
 //
 //	<root>/work/config.json      库登记 + 当前库
 //	<root>/work/app.db           SQLite（历史 / 标记 / 台词改动）

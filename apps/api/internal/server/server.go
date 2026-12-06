@@ -30,6 +30,8 @@ type Server struct {
 	idxSign string
 	idx     *audio.Index
 	sigAt   time.Time
+
+	tables *tableCache
 }
 
 // New 加载配置并准备目录。
@@ -38,7 +40,7 @@ func New(p config.Paths) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{paths: p, cfg: cfg}, nil
+	return &Server{paths: p, cfg: cfg, tables: newTableCache()}, nil
 }
 
 // Handler 组装全部路由。
@@ -153,24 +155,41 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok": true, "empty": true, "libs": cfgCopy.Libs, "current": cfgCopy.Current,
 			"lib": nil, "families": []any{}, "tags": []string{},
-			"totals": map[string]int{"files": 0, "families": 0},
+			"totals": map[string]int{"files": 0, "families": 0, "missingZh": 0, "missingEn": 0, "done": 0},
 			"csv":    map[string]any{}, "history": map[string]any{"count": 0, "builds": []any{}},
 			"editStats": map[string]int{"total": 0, "zh": 0, "en": 0},
 		})
 		return
 	}
 
+	zhT := s.loadTable(lib, "zh")
+	enT := s.loadTable(lib, "en")
+
 	fams := ix.Families()
 	out := make([]familyView, 0, len(fams))
 	tags := map[string]bool{}
-	files := 0
+	files, missZH, missEN := 0, 0, 0
 	for _, f := range fams {
 		tags[f.Tag] = true
 		files += f.Count
 		fv := familyView{Tag: f.Tag, Family: f.Family, Label: f.Label, Count: f.Count}
 		fv.Slots = make([]slotView, 0, len(f.Slots))
 		for _, sl := range f.Slots {
-			fv.Slots = append(fv.Slots, slotView{Slot: sl})
+			sv := slotView{Slot: sl}
+			if row, ok := zhT.ByKey[sl.Key]; ok && row.Text != "" {
+				sv.ZH, sv.HasZH, sv.Ctx = row.Text, true, row.Ctx
+			} else {
+				missZH++
+			}
+			if row, ok := enT.ByKey[sl.Key]; ok && row.Text != "" {
+				sv.EN, sv.HasEN = row.Text, true
+				if sv.Ctx == "" {
+					sv.Ctx = row.Ctx
+				}
+			} else {
+				missEN++
+			}
+			fv.Slots = append(fv.Slots, sv)
 		}
 		out = append(out, fv)
 	}
@@ -184,12 +203,13 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 		"source":  filepath.Base(lib.Path),
 		"totals": map[string]int{
 			"files": files, "families": len(out),
-			"missingZh": 0, "missingEn": 0, "done": 0,
+			"missingZh": missZH, "missingEn": missEN, "done": 0,
+			"zhRows": len(zhT.ByKey), "enRows": len(enT.ByKey),
 		},
-		"tags":    sortedTags(tags),
+		"tags":     sortedTags(tags),
 		"families": out,
-		"csv":     map[string]any{},
-		"history": map[string]any{"count": 0, "builds": []any{}},
+		"csv":      map[string]any{"zh": zhT.Profile, "en": enT.Profile},
+		"history":  map[string]any{"count": 0, "builds": []any{}},
 		"editStats": map[string]int{"total": 0, "zh": 0, "en": 0},
 	})
 }
