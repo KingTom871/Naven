@@ -1,0 +1,18 @@
+# 构建产物
+/dist/
+/apps/web/dist/
+/apps/web/node_modules/
+/apps/api/naven.exe
+/apps/api/internal/webdist/assets/*.map
+
+# 运行时数据（数据库、上传素材、备份、缓存）
+/.runtime/
+/work/
+/.tools/
+
+# 本地覆盖与日志
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db
