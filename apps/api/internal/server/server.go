@@ -16,6 +16,7 @@ import (
 
 	"naven/internal/audio"
 	"naven/internal/config"
+	"naven/internal/store"
 	"naven/internal/webdist"
 )
 
@@ -32,6 +33,9 @@ type Server struct {
 	sigAt   time.Time
 
 	tables *tableCache
+	store  *store.Store
+
+	uploadMu sync.Mutex
 }
 
 // New 加载配置并准备目录。
@@ -40,7 +44,11 @@ func New(p config.Paths) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{paths: p, cfg: cfg, tables: newTableCache()}, nil
+	st, err := store.Open(p.DBFile())
+	if err != nil {
+		return nil, err
+	}
+	return &Server{paths: p, cfg: cfg, tables: newTableCache(), store: st}, nil
 }
 
 // Handler 组装全部路由。
@@ -50,6 +58,27 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/data", s.handleData)
 	mux.HandleFunc("GET /api/state", s.handleState)
 	mux.HandleFunc("GET /audio/", s.handleAudio)
+	mux.HandleFunc("GET /material/", s.handleMaterial)
+	mux.HandleFunc("GET /blank.ogg", s.handleBlank)
+	mux.HandleFunc("GET /api/fs/roots", s.handleFSRoots)
+	mux.HandleFunc("GET /api/fs/list", s.handleFSList)
+	mux.HandleFunc("GET /api/history", s.handleHistory)
+	mux.HandleFunc("POST /api/lib/add", s.handleLibAdd)
+	mux.HandleFunc("POST /api/lib/select", s.handleLibSelect)
+	mux.HandleFunc("POST /api/lib/remove", s.handleLibRemove)
+	mux.HandleFunc("POST /api/upload", s.handleUpload)
+	mux.HandleFunc("POST /api/upload/delete", s.handleUploadDelete)
+	mux.HandleFunc("POST /api/upload/clear", s.handleUploadClear)
+	mux.HandleFunc("POST /api/upload/reorder", s.handleUploadReorder)
+	mux.HandleFunc("POST /api/build", s.handleBuild)
+	mux.HandleFunc("POST /api/history/delete", s.handleHistoryDelete)
+	mux.HandleFunc("POST /api/edit/set", s.handleEditSet)
+	mux.HandleFunc("POST /api/edit/revert", s.handleEditRevert)
+	mux.HandleFunc("POST /api/edit/clear", s.handleEditClear)
+	mux.HandleFunc("POST /api/csv/writeback", s.handleWriteback)
+	mux.HandleFunc("POST /api/csv/restore", s.handleCsvRestore)
+	mux.HandleFunc("POST /api/csv/set", s.handleCsvSet)
+	mux.HandleFunc("GET /api/backups", s.handleBackups)
 	mux.Handle("/", s.staticHandler())
 	return mux
 }
@@ -74,6 +103,7 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		"libs":    cfg.Libs,
 		"current": cfg.Current,
 		"blank":   fileExists(s.paths.BlankOGG),
+		"uploads": s.listUploads(),
 	})
 }
 
@@ -128,12 +158,16 @@ func (s *Server) InvalidateIndex() {
 
 type slotView struct {
 	audio.Slot
-	ZH    string `json:"zh"`
-	EN    string `json:"en"`
-	Ctx   string `json:"ctx"`
-	HasZH bool   `json:"hasZh"`
-	HasEN bool   `json:"hasEn"`
-	Mark  any    `json:"mark"`
+	ZH       string      `json:"zh"`
+	EN       string      `json:"en"`
+	Ctx      string      `json:"ctx"`
+	HasZH    bool        `json:"hasZh"`
+	HasEN    bool        `json:"hasEn"`
+	ZHEdited bool        `json:"zhEdited,omitempty"`
+	ENEdited bool        `json:"enEdited,omitempty"`
+	ZHOrig   string      `json:"zhOrig,omitempty"`
+	ENOrig   string      `json:"enOrig,omitempty"`
+	Mark     *store.Mark `json:"mark"`
 }
 
 type familyView struct {
@@ -164,11 +198,16 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 
 	zhT := s.loadTable(lib, "zh")
 	enT := s.loadTable(lib, "en")
+	marks, _ := s.store.Marks(lib.ID)
+	edits, _ := s.store.Edits(lib.ID)
 
 	fams := ix.Families()
 	out := make([]familyView, 0, len(fams))
 	tags := map[string]bool{}
-	files, missZH, missEN := 0, 0, 0
+	files, missZH, missEN, done := 0, 0, 0, 0
+	editZH, editEN := 0, 0
+	editKeys := map[string]bool{}
+
 	for _, f := range fams {
 		tags[f.Tag] = true
 		files += f.Count
@@ -176,22 +215,54 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 		fv.Slots = make([]slotView, 0, len(f.Slots))
 		for _, sl := range f.Slots {
 			sv := slotView{Slot: sl}
+
 			if row, ok := zhT.ByKey[sl.Key]; ok && row.Text != "" {
 				sv.ZH, sv.HasZH, sv.Ctx = row.Text, true, row.Ctx
-			} else {
-				missZH++
 			}
 			if row, ok := enT.ByKey[sl.Key]; ok && row.Text != "" {
 				sv.EN, sv.HasEN = row.Text, true
 				if sv.Ctx == "" {
 					sv.Ctx = row.Ctx
 				}
-			} else {
+			}
+			if e, ok := edits[sl.Key]; ok {
+				if v, has := e["zh"]; has && v != sv.ZH {
+					sv.ZHOrig, sv.ZH, sv.HasZH, sv.ZHEdited = sv.ZH, v, true, true
+					editZH++
+					editKeys[sl.Key] = true
+				}
+				if v, has := e["en"]; has && v != sv.EN {
+					sv.ENOrig, sv.EN, sv.HasEN, sv.ENEdited = sv.EN, v, true, true
+					editEN++
+					editKeys[sl.Key] = true
+				}
+			}
+			if m, ok := marks[sl.Key]; ok {
+				m := m
+				sv.Mark = &m
+				fv.Done++
+				done++
+			}
+			if !sv.HasZH {
+				missZH++
+			}
+			if !sv.HasEN {
 				missEN++
 			}
 			fv.Slots = append(fv.Slots, sv)
 		}
 		out = append(out, fv)
+	}
+
+	count, _ := s.store.CountBuilds(lib.ID)
+	builds, _ := s.store.ListBuilds(lib.ID, 12)
+	dbStats, _ := s.store.Stats(lib.ID)
+	if builds == nil {
+		builds = []store.Build{}
+	}
+	keys := make([]string, 0, len(editKeys))
+	for k := range editKeys {
+		keys = append(keys, k)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -203,14 +274,18 @@ func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
 		"source":  filepath.Base(lib.Path),
 		"totals": map[string]int{
 			"files": files, "families": len(out),
-			"missingZh": missZH, "missingEn": missEN, "done": 0,
+			"missingZh": missZH, "missingEn": missEN, "done": done,
 			"zhRows": len(zhT.ByKey), "enRows": len(enT.ByKey),
 		},
 		"tags":     sortedTags(tags),
 		"families": out,
 		"csv":      map[string]any{"zh": zhT.Profile, "en": enT.Profile},
-		"history":  map[string]any{"count": 0, "builds": []any{}},
-		"editStats": map[string]int{"total": 0, "zh": 0, "en": 0},
+		"history": map[string]any{
+			"count": count, "builds": builds, "db": dbStats,
+		},
+		"editStats": map[string]any{
+			"total": editZH + editEN, "zh": editZH, "en": editEN, "keys": keys,
+		},
 	})
 }
 
@@ -269,6 +344,28 @@ func (s *Server) handleAudio(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store, must-revalidate")
 	// ServeContent 负责 Range / Content-Length / 206
 	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+}
+
+// serveFile 以音频方式输出，支持 Range。
+func serveFile(w http.ResponseWriter, r *http.Request, path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		httpError(w, http.StatusNotFound, "文件不存在")
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, "读取失败")
+		return
+	}
+	w.Header().Set("Content-Type", "audio/ogg")
+	w.Header().Set("Cache-Control", "no-store, must-revalidate")
+	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+}
+
+func (s *Server) handleBlank(w http.ResponseWriter, r *http.Request) {
+	serveFile(w, r, s.paths.BlankOGG)
 }
 
 // ---------------------------------------------------------------- 静态资源
