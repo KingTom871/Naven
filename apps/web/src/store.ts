@@ -1,0 +1,197 @@
+import { defineStore } from 'pinia'
+import { api, type Data, type Family, type Slot, type Upload } from './api'
+import { buildPlan, type Mode } from './plan'
+import { defaultPrimary } from './theme'
+
+export type Tone = 'material' | 'blank' | 'keep'
+
+export const useApp = defineStore('app', {
+  state: () => ({
+    data: null as Data | null,
+    materials: [] as Upload[],
+    selected: new Set<string>(),
+    overrides: new Map<string, Tone>(),
+    expanded: new Set<string>(),
+    mode: 'all' as Mode,
+    filter: { q: '', tag: 'ALL', status: 'all' as 'all' | 'todo' | 'done', onlySel: false },
+    primary: (localStorage.getItem('naven.primary') || defaultPrimary) as string,
+    busy: false,
+    toast: '' as string,
+    toastKind: 'info' as 'info' | 'error'
+  }),
+
+  getters: {
+    families: (s): Family[] => s.data?.families ?? [],
+    totals: (s) => s.data?.totals,
+    csv: (s) => s.data?.csv ?? {},
+    history: (s) => s.data?.history ?? { count: 0, builds: [] },
+    editStats: (s) => s.data?.editStats ?? { total: 0, zh: 0, en: 0 },
+
+    plan: (s) =>
+      buildPlan(s.data?.families ?? [], s.selected, s.overrides, s.materials, s.mode),
+
+    /** 按标签、状态、搜索词过滤后的族，附带该显示哪些槽位。 */
+    visible: (s) => {
+      const q = s.filter.q.trim().toLowerCase()
+      const out: { fam: Family; slots: Slot[] }[] = []
+      for (const fam of s.data?.families ?? []) {
+        if (s.filter.tag !== 'ALL' && fam.tag !== s.filter.tag) continue
+        if (s.filter.onlySel && !fam.slots.some((x) => s.selected.has(x.key))) continue
+        const nameHit = q !== '' && (fam.family + ' ' + fam.tag).toLowerCase().includes(q)
+        let slots = fam.slots
+        if (q && !nameHit) {
+          slots = slots.filter(
+            (x) =>
+              x.zh.toLowerCase().includes(q) ||
+              x.en.toLowerCase().includes(q) ||
+              x.key.toLowerCase().includes(q) ||
+              (x.ctx || '').toLowerCase().includes(q)
+          )
+        }
+        if (s.filter.status === 'todo') slots = slots.filter((x) => !x.mark)
+        if (s.filter.status === 'done') slots = slots.filter((x) => !!x.mark)
+        if (slots.length === 0) continue
+        out.push({ fam, slots })
+      }
+      return out
+    }
+  },
+
+  actions: {
+    async load() {
+      this.data = await api.data()
+      this.materials = (await api.state()).uploads ?? []
+    },
+
+    notify(msg: string, kind: 'info' | 'error' = 'info') {
+      this.toast = msg
+      this.toastKind = kind
+      window.setTimeout(() => {
+        if (this.toast === msg) this.toast = ''
+      }, 3200)
+    },
+
+    isSelected(key: string) {
+      return this.selected.has(key)
+    },
+    toggleSlot(key: string) {
+      if (this.selected.has(key)) this.selected.delete(key)
+      else this.selected.add(key)
+      this.overrides.delete(key)
+    },
+    setFamily(fam: Family, on: boolean) {
+      for (const s of fam.slots) {
+        if (on) {
+          this.selected.add(s.key)
+          this.overrides.delete(s.key)
+        } else {
+          this.selected.delete(s.key)
+          this.overrides.delete(s.key)
+        }
+      }
+    },
+    setOverride(key: string, tone: Tone) {
+      this.overrides.set(key, tone)
+      if (tone === 'material') this.selected.add(key)
+    },
+    clearSelection() {
+      this.selected.clear()
+      this.overrides.clear()
+    },
+    toggleExpand(key: string) {
+      if (this.expanded.has(key)) this.expanded.delete(key)
+      else this.expanded.add(key)
+    },
+
+    setPrimary(color: string) {
+      this.primary = color
+      localStorage.setItem('naven.primary', color)
+    },
+
+    async selectLib(id: string) {
+      await api.selectLib(id)
+      this.selected.clear()
+      this.overrides.clear()
+      this.expanded.clear()
+      await this.load()
+    },
+    async addLib(path: string) {
+      const res = await api.addLib(path)
+      this.selected.clear()
+      this.overrides.clear()
+      await this.load()
+      this.notify(`已添加 ${res.lib.name}（${res.ogg} 个文件）`)
+    },
+    async removeLib() {
+      const lib = this.data?.lib
+      if (!lib) return
+      await api.removeLib(lib.id, false)
+      await this.load()
+      this.notify(`已移除 ${lib.name}`)
+    },
+
+    async uploadFiles(files: File[]) {
+      const ogg = files.filter((f) => /\.ogg$/i.test(f.name))
+      if (ogg.length !== files.length) this.notify('只接受 .ogg 文件', 'error')
+      for (const f of ogg) {
+        try {
+          const res = await api.upload(f)
+          this.materials = res.items
+        } catch (e) {
+          this.notify((e as Error).message, 'error')
+        }
+      }
+    },
+    async removeMaterial(id: string) {
+      const res = await api.deleteUpload(id)
+      this.materials = res.items
+    },
+    async moveMaterial(index: number, delta: number) {
+      const list = [...this.materials]
+      const j = index + delta
+      if (j < 0 || j >= list.length) return
+      ;[list[index], list[j]] = [list[j], list[index]]
+      this.materials = list
+      await api.reorder(list.map((m) => m.id))
+    },
+    async clearMaterials() {
+      const res = await api.clearUploads()
+      this.materials = res.items
+    },
+
+    async saveEdit(key: string, field: 'zh' | 'en', text: string) {
+      await api.setEdit(key, field, text)
+      await this.load()
+    },
+    async revertEdit(key: string, field: 'zh' | 'en') {
+      await api.revertEdit(key, field)
+      await this.load()
+    },
+    async clearEdits() {
+      await api.clearEdits()
+      await this.load()
+    },
+
+    async runBuild() {
+      const plan = this.plan
+      if (plan.error) {
+        this.notify(plan.error, 'error')
+        return null
+      }
+      this.busy = true
+      try {
+        const res = await api.build(this.mode, plan.entries)
+        await this.load()
+        return res
+      } finally {
+        this.busy = false
+      }
+    },
+
+    async revertBuild(id: number, restore: boolean) {
+      const res = await api.deleteBuild(id, restore)
+      await this.load()
+      return res
+    }
+  }
+})

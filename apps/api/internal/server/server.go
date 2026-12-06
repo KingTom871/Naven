@@ -378,6 +378,18 @@ func (s *Server) staticHandler() http.Handler {
 		})
 	}
 	fileServer := http.FileServer(http.FS(sub))
+	// 没打包前端时给个提示页，免得只有一个 404
+	if _, err := fs.Stat(sub, "index.html"); err != nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api" {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write([]byte(placeholderPage))
+				return
+			}
+			http.NotFound(w, r)
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := strings.TrimPrefix(r.URL.Path, "/")
 		if p == "" {
@@ -420,3 +432,15 @@ func isInside(root, target string) bool {
 	}
 	return !strings.HasPrefix(rel, "..") && !errors.Is(err, os.ErrInvalid)
 }
+
+const placeholderPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>Naven</title><style>
+body{margin:0;height:100vh;display:grid;place-items:center;background:#100D19;color:#E9E4F5;
+font:14px/1.6 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif}
+code{background:#1F1830;padding:2px 6px;border-radius:5px;color:#C9B8FF}
+p{color:#928AA8}
+</style></head><body><div style="text-align:center">
+<h2>Naven 后端已启动</h2>
+<p>前端还没构建。执行 <code>node scripts/build.mjs</code>，或开发时用 <code>cd apps/web &amp;&amp; npm run dev</code>。</p>
+<p>接口自检：<code>/api/health</code></p>
+</div></body></html>`

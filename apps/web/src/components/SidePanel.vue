@@ -1,0 +1,244 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { NButton, NTag, NProgress, NSpin } from 'naive-ui'
+import { useI18n } from 'vue-i18n'
+import { useApp } from '../store'
+import { ui } from '../ui'
+import type { Upload } from '../api'
+
+const app = useApp()
+const { t } = useI18n()
+
+const modes = computed(() => [
+  { key: 'all', title: t('mode.all'), desc: t('mode.allDesc') },
+  { key: 'partial', title: t('mode.partial'), desc: t('mode.partialDesc') },
+  { key: 'blankAll', title: t('mode.blankAll'), desc: t('mode.blankAllDesc') }
+] as const)
+
+const plan = computed(() => app.plan)
+
+/* 素材拖放 */
+const over = ref(false)
+const fileInput = ref<HTMLInputElement | null>(null)
+
+function onDrop(e: DragEvent) {
+  over.value = false
+  const files = Array.from(e.dataTransfer?.files ?? [])
+  if (files.length) app.uploadFiles(files)
+}
+
+async function pickFiles(e: Event) {
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  if (files.length) await app.uploadFiles(files)
+  input.value = ''
+}
+
+const audio = new Audio()
+const playing = ref<string | null>(null)
+function playMat(m: Upload) {
+  if (playing.value === m.id) {
+    audio.pause()
+    playing.value = null
+    return
+  }
+  audio.src = `/material/${m.id}`
+  audio.play().then(() => (playing.value = m.id)).catch(() => (playing.value = null))
+}
+audio.addEventListener('ended', () => (playing.value = null))
+
+/* 构建 */
+const busy = ref(false)
+const result = ref('')
+
+async function runBuild() {
+  if (!plan.value.total) return
+  const n = plan.value.entries.filter((e) => e.action !== 'keep').length
+  const ok = confirm(t('build.confirmTitle') + '\n\n' + t('build.confirmBody', { n }))
+  if (!ok) return
+  busy.value = true
+  result.value = ''
+  try {
+    const res = await app.runBuild()
+    if (res) {
+      result.value = `${t('build.ok', { n: res.replaced })} · ${res.freshBackups ? t('build.backups', { n: res.freshBackups }) : ''}`
+      app.notify(t('build.ok', { n: res.replaced }))
+    }
+  } catch (e) {
+    app.notify((e as Error).message, 'error')
+  } finally {
+    busy.value = false
+  }
+}
+
+/* 历史 */
+async function revert(id: number, restore: boolean) {
+  const msg = restore ? '还原这批的音频？' : '只删除这条记录？'
+  if (!confirm(msg)) return
+  try {
+    const res = await app.revertBuild(id, restore)
+    if (restore) app.notify(`已还原 ${res.restored} 个文件`)
+  } catch (e) {
+    app.notify((e as Error).message, 'error')
+  }
+}
+
+const whichWithEdits = computed(() => {
+  const s = app.editStats
+  if (s.zh && !s.en) return 'zh'
+  if (s.en && !s.zh) return 'en'
+  return 'zh'
+})
+
+function openWriteback() {
+  ui.writebackWhich = whichWithEdits.value
+  ui.writeback = true
+}
+</script>
+
+<template>
+  <aside class="side">
+    <div class="side-scroll">
+      <div class="card">
+        <h3>{{ t('mode.title') }}</h3>
+        <div
+          v-for="m in modes"
+          :key="m.key"
+          class="mode-card"
+          :class="{ on: app.mode === m.key }"
+          @click="app.mode = m.key"
+        >
+          <input type="radio" :checked="app.mode === m.key" readonly style="margin-top: 3px" />
+          <div>
+            <b>{{ m.title }}</b>
+            <span>{{ m.desc }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>{{ t('mat.title') }} <span class="muted">{{ app.materials.length || '' }}</span></h3>
+        <div
+          class="drop"
+          :class="{ over }"
+          @click="fileInput?.click()"
+          @dragover.prevent="over = true"
+          @dragleave.prevent="over = false"
+          @drop.prevent="onDrop"
+        >
+          {{ app.materials.length ? '＋' : t('mat.empty') }}
+        </div>
+        <input ref="fileInput" type="file" accept=".ogg" multiple hidden @change="pickFiles" />
+
+        <ul v-if="app.materials.length" class="mats">
+          <li v-for="(m, i) in app.materials" :key="m.id" class="mat">
+            <span class="no">{{ i + 1 }}</span>
+            <span class="nm" :title="m.name">{{ m.name }}</span>
+            <span class="du">{{ m.seconds.toFixed(2) }}s</span>
+            <span class="ops">
+              <button @click="playMat(m)">{{ playing === m.id ? '■' : '▶' }}</button>
+              <button :disabled="i === 0" @click="app.moveMaterial(i, -1)">↑</button>
+              <button :disabled="i === app.materials.length - 1" @click="app.moveMaterial(i, 1)">↓</button>
+              <button @click="app.removeMaterial(m.id)">✕</button>
+            </span>
+          </li>
+        </ul>
+        <div v-if="app.materials.length" style="text-align: right; margin-top: 6px">
+          <n-button size="tiny" quaternary @click="app.clearMaterials()">{{ t('mat.clear') }}</n-button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>{{ t('sum.title') }}</h3>
+        <div v-if="!plan.total" class="muted" style="font-size: 11px">{{ t('sum.none') }}</div>
+        <div v-else class="chips">
+          <span class="chip">{{ t('sum.files') }} <b>{{ plan.total }}</b></span>
+          <span class="chip">{{ t('sum.families') }} <b>{{ plan.families }}</b></span>
+          <span class="chip">{{ t('sum.replace') }} <b>{{ plan.counts.material }}</b></span>
+          <span class="chip">{{ t('sum.blank') }} <b>{{ plan.counts.blank }}</b></span>
+          <span class="chip">{{ t('sum.keep') }} <b>{{ plan.counts.keep }}</b></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>{{ t('csv.title') }}</h3>
+        <div v-for="which in (['zh', 'en'] as const)" :key="which">
+          <div v-if="app.csv[which]" class="csvcard" :class="{ bad: !app.csv[which].ok }">
+            <div class="csvhead">
+              <span class="csvname">{{ which === 'zh' ? '中' : '英' }} {{ app.csv[which].name }}</span>
+              <span class="csvstrat">{{ app.csv[which].strategyLabel || t('csv.missing') }}</span>
+              <div class="grow" />
+              <n-button size="tiny" quaternary @click="ui.csvWhich = which; ui.csv = true">
+                {{ t('csv.adjust') }}
+              </n-button>
+            </div>
+            <div class="csvmeta">
+              <template v-if="app.csv[which].ok">
+                {{ app.csv[which].encoding }} · {{ app.csv[which].eolStyle }} ·
+                {{ app.csv[which].delimiterLabel }} · {{ app.csv[which].records }} 行 /
+                {{ app.csv[which].keys }} key
+              </template>
+              <template v-else>{{ app.csv[which].error }}</template>
+            </div>
+            <div v-if="app.csv[which].anomalies?.length" class="csvanom">
+              <span
+                v-for="a in app.csv[which].anomalies"
+                :key="a.type"
+                class="anom"
+                :class="{ warn: ['unbalanced_quote', 'swallowed', 'ambiguous_split'].includes(a.type) }"
+                :title="a.detail || ''"
+              >
+                {{ a.label }}<template v-if="a.count"> {{ a.count }}</template>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="app.editStats.total" class="csvfoot">
+          <span>{{ t('edit.unsaved', { n: app.editStats.total }) }}</span>
+          <n-button size="tiny" type="primary" @click="openWriteback">{{ t('edit.sync') }}</n-button>
+          <n-button size="tiny" quaternary @click="app.clearEdits()">{{ t('edit.undoAll') }}</n-button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>{{ t('hist.title') }} <span class="muted">{{ app.history.count || '' }}</span></h3>
+        <div v-if="!app.history.builds?.length" class="muted" style="font-size: 11px">
+          {{ t('hist.empty') }}
+        </div>
+        <div v-else class="hist">
+          <div v-for="b in app.history.builds" :key="b.id" class="hitem">
+            <div class="hmain">
+              <span class="hts">{{ b.ts.slice(5, 16) }}</span>
+              <span class="hct">
+                +{{ b.counts.material || 0 }} / ∅{{ b.counts.blank || 0 }} / ={{ b.counts.keep || 0 }}
+                （{{ b.total }}）
+              </span>
+            </div>
+            <div class="hops">
+              <button :title="t('hist.revert')" @click="revert(b.id, true)">↺</button>
+              <button :title="t('hist.remove')" @click="revert(b.id, false)">✕</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="buildbar">
+      <n-button
+        type="primary"
+        block
+        size="large"
+        :loading="busy"
+        :disabled="!plan.total || !!plan.error"
+        @click="runBuild"
+      >
+        {{ busy ? t('build.running') : `${t('build.action')} (${plan.total})` }}
+      </n-button>
+      <div class="result">
+        <div v-if="plan.error" style="color: var(--nv-warn)">{{ plan.error }}</div>
+        <div v-else-if="result" class="ok">{{ result }}</div>
+      </div>
+    </div>
+  </aside>
+</template>

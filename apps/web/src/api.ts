@@ -1,0 +1,201 @@
+// 与后端交互的薄封装，顺带定义接口返回的结构。
+
+export interface Mark {
+  action: 'material' | 'blank' | 'keep'
+  material: string
+  build: number
+  ts: string
+}
+
+export interface Slot {
+  key: string
+  file: string
+  tag: string
+  family: string
+  idx: number | null
+  bytes: number
+  seconds: number
+  channels: number
+  rate: number
+  mtime: number
+  zh: string
+  en: string
+  ctx: string
+  hasZh: boolean
+  hasEn: boolean
+  zhEdited?: boolean
+  enEdited?: boolean
+  zhOrig?: string
+  enOrig?: string
+  mark: Mark | null
+}
+
+export interface Family {
+  tag: string
+  family: string
+  label: string
+  count: number
+  done: number
+  slots: Slot[]
+}
+
+export interface Anomaly {
+  type: string
+  label: string
+  count: number
+  detail?: string
+  keys?: string[]
+  lines?: number[]
+}
+
+export interface CsvProfile {
+  ok: boolean
+  name: string
+  path: string
+  error?: string
+  encoding?: string
+  bom?: string
+  eolStyle?: string
+  delimiter?: string
+  delimiterLabel?: string
+  hasHeader: boolean
+  columns?: string[]
+  map: { key: number; text: number; ctx: number | null }
+  strategy?: string
+  strategyLabel?: string
+  reason?: string
+  records: number
+  keys: number
+  dupes: number
+  fileKeys: number
+  swallowed: number
+  ambiguity: number
+  anomalies: Anomaly[]
+  sample?: { key: string; text: string; ctx?: string }[]
+  sampleAmbiguous?: { key: string; asColumn: string; asJoined: string }[]
+  override?: Record<string, unknown>
+}
+
+export interface Build {
+  id: number
+  ts: string
+  mode: string
+  total: number
+  counts: Record<string, number>
+  manifest: string
+  elapsed: number
+  items: number
+}
+
+export interface Library {
+  id: string
+  name: string
+  path: string
+  addedAt?: string
+}
+
+export interface Totals {
+  files: number
+  families: number
+  missingZh: number
+  missingEn: number
+  done: number
+  zhRows: number
+  enRows: number
+}
+
+export interface Data {
+  ok: boolean
+  empty?: boolean
+  lib: Library | null
+  libs: Library[]
+  current: string
+  totals: Totals
+  tags: string[]
+  families: Family[]
+  csv: Record<string, CsvProfile>
+  history: { count: number; builds: Build[]; db?: Record<string, number> }
+  editStats: { total: number; zh: number; en: number; keys?: string[] }
+}
+
+export interface Upload {
+  id: string
+  name: string
+  bytes: number
+  seconds: number
+  channels: number
+  rate: number
+  order: number
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok || body.ok === false) {
+    throw new Error(body.error || `HTTP ${res.status}`)
+  }
+  return body as T
+}
+
+export const api = {
+  data: () => request<Data>('/api/data'),
+  state: () => request<{ libs: Library[]; current: string; uploads: Upload[]; blank: boolean }>('/api/state'),
+
+  addLib: (path: string) =>
+    request<{ lib: Library; ogg: number }>('/api/lib/add', json({ path })),
+  selectLib: (id: string) => request('/api/lib/select', json({ id })),
+  removeLib: (id: string, purge: boolean) => request('/api/lib/remove', json({ id, purge })),
+
+  roots: () => request<{ roots: { name: string; path: string }[] }>('/api/fs/roots'),
+  listDir: (path: string) =>
+    request<{ path: string; parent: string; dirs: { name: string; path: string }[]; ogg: number; zh: boolean; en: boolean }>(
+      '/api/fs/list?path=' + encodeURIComponent(path)
+    ),
+
+  upload: (file: File) =>
+    request<{ items: Upload[] }>('/api/upload', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(file.name) },
+      body: file
+    }),
+  deleteUpload: (id: string) => request<{ items: Upload[] }>('/api/upload/delete', json({ id })),
+  clearUploads: () => request<{ items: Upload[] }>('/api/upload/clear', json({})),
+  reorder: (ids: string[]) => request<{ items: Upload[] }>('/api/upload/reorder', json({ ids })),
+
+  build: (mode: string, entries: unknown[]) =>
+    request<{ replaced: number; counts: Record<string, number>; freshBackups: number; backupDir: string; manifest: string }>(
+      '/api/build',
+      json({ mode, entries, confirm: true })
+    ),
+  history: (limit = 120) => request<{ items: Build[]; count: number }>(`/api/history?limit=${limit}`),
+  deleteBuild: (id: number, restore: boolean) =>
+    request<{ restored: number }>('/api/history/delete', json({ id, restore })),
+
+  setEdit: (key: string, field: 'zh' | 'en', text: string) =>
+    request('/api/edit/set', json({ key, field, text })),
+  revertEdit: (key: string, field: 'zh' | 'en') => request('/api/edit/revert', json({ key, field })),
+  clearEdits: () => request('/api/edit/clear', json({})),
+
+  writeback: (which: 'zh' | 'en', dryRun: boolean) =>
+    request<WritebackResult>('/api/csv/writeback', json({ which, dryRun })),
+  restoreCsv: (which: 'zh' | 'en', backup: string) =>
+    request('/api/csv/restore', json({ which, backup })),
+  backups: () => request<{ items: string[] }>('/api/backups'),
+  setCsv: (payload: Record<string, unknown>) => request('/api/csv/set', json(payload))
+}
+
+export interface WritebackResult {
+  dryRun: boolean
+  which: string
+  file: string
+  changes: { key: string; line: number; before: string; after: string; quoted: boolean }[]
+  locked: { key: string; reason: string }[]
+  missing: string[]
+  linesChanged: number
+  written?: number
+  backup?: string
+}
+
+function json(body: unknown): RequestInit {
+  return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
