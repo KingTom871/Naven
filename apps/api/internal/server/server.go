@@ -1,0 +1,305 @@
+// Package server 提供本地 HTTP 服务：JSON 接口 + 音频流 + 内嵌前端。
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"naven/internal/audio"
+	"naven/internal/config"
+	"naven/internal/webdist"
+)
+
+// Server 持有运行期状态。索引按库缓存，避免每次请求重扫。
+type Server struct {
+	paths config.Paths
+	mu    sync.RWMutex
+	cfg   *config.Config
+
+	idxMu   sync.Mutex
+	idxLib  string
+	idxSign string
+	idx     *audio.Index
+	sigAt   time.Time
+}
+
+// New 加载配置并准备目录。
+func New(p config.Paths) (*Server, error) {
+	cfg, err := config.Load(p)
+	if err != nil {
+		return nil, err
+	}
+	return &Server{paths: p, cfg: cfg}, nil
+}
+
+// Handler 组装全部路由。
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/data", s.handleData)
+	mux.HandleFunc("GET /api/state", s.handleState)
+	mux.HandleFunc("GET /audio/", s.handleAudio)
+	mux.Handle("/", s.staticHandler())
+	return mux
+}
+
+// ---------------------------------------------------------------- 基础接口
+
+func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"name":    "naven",
+		"version": Version,
+		"root":    s.paths.Root,
+	})
+}
+
+func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	cfg := s.cfg
+	s.mu.RUnlock()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"libs":    cfg.Libs,
+		"current": cfg.Current,
+		"blank":   fileExists(s.paths.BlankOGG),
+	})
+}
+
+// ---------------------------------------------------------------- 索引
+
+// EnsureIndex 返回当前库的索引；签名变化时重扫。
+func (s *Server) EnsureIndex() (*audio.Index, *config.Library) {
+	s.mu.RLock()
+	lib := s.cfg.Find("")
+	s.mu.RUnlock()
+	if lib == nil {
+		return nil, nil
+	}
+
+	s.idxMu.Lock()
+	defer s.idxMu.Unlock()
+
+	// 签名要 stat 全部文件（2737 个约 0.5s），短时间内复用上次结果；
+	// 替换文件后调用 InvalidateIndex 立即失效。
+	sig := s.idxSign
+	if s.idx == nil || s.idxLib != lib.ID || time.Since(s.sigAt) > 2*time.Second {
+		sig = audio.Signature(lib.Path)
+		s.sigAt = time.Now()
+	}
+	if s.idx != nil && s.idxLib == lib.ID && s.idxSign == sig {
+		return s.idx, lib
+	}
+	cacheFile := s.paths.CacheFile(lib.ID)
+	if ix := audio.Cached(cacheFile, sig); ix != nil {
+		s.idx, s.idxLib, s.idxSign = ix, lib.ID, sig
+		return ix, lib
+	}
+	ix, err := audio.Build(lib.Path, lib.ID)
+	if err != nil {
+		log.Printf("扫描失败 %s: %v", lib.Path, err)
+		return nil, lib
+	}
+	ix.Store(cacheFile)
+	s.idx, s.idxLib, s.idxSign = ix, lib.ID, sig
+	return ix, lib
+}
+
+// InvalidateIndex 丢弃当前索引缓存（替换音频、切库后调用）。
+func (s *Server) InvalidateIndex() {
+	s.idxMu.Lock()
+	s.idx = nil
+	s.idxSign = ""
+	s.idxMu.Unlock()
+}
+
+// ---------------------------------------------------------------- /api/data
+
+type slotView struct {
+	audio.Slot
+	ZH    string `json:"zh"`
+	EN    string `json:"en"`
+	Ctx   string `json:"ctx"`
+	HasZH bool   `json:"hasZh"`
+	HasEN bool   `json:"hasEn"`
+	Mark  any    `json:"mark"`
+}
+
+type familyView struct {
+	Tag    string     `json:"tag"`
+	Family string     `json:"family"`
+	Label  string     `json:"label"`
+	Count  int        `json:"count"`
+	Done   int        `json:"done"`
+	Slots  []slotView `json:"slots"`
+}
+
+func (s *Server) handleData(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	cfgCopy := *s.cfg
+	s.mu.RUnlock()
+
+	ix, lib := s.EnsureIndex()
+	if lib == nil {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "empty": true, "libs": cfgCopy.Libs, "current": cfgCopy.Current,
+			"lib": nil, "families": []any{}, "tags": []string{},
+			"totals": map[string]int{"files": 0, "families": 0},
+			"csv":    map[string]any{}, "history": map[string]any{"count": 0, "builds": []any{}},
+			"editStats": map[string]int{"total": 0, "zh": 0, "en": 0},
+		})
+		return
+	}
+
+	fams := ix.Families()
+	out := make([]familyView, 0, len(fams))
+	tags := map[string]bool{}
+	files := 0
+	for _, f := range fams {
+		tags[f.Tag] = true
+		files += f.Count
+		fv := familyView{Tag: f.Tag, Family: f.Family, Label: f.Label, Count: f.Count}
+		fv.Slots = make([]slotView, 0, len(f.Slots))
+		for _, sl := range f.Slots {
+			fv.Slots = append(fv.Slots, slotView{Slot: sl})
+		}
+		out = append(out, fv)
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"empty":   false,
+		"lib":     lib,
+		"libs":    cfgCopy.Libs,
+		"current": cfgCopy.Current,
+		"source":  filepath.Base(lib.Path),
+		"totals": map[string]int{
+			"files": files, "families": len(out),
+			"missingZh": 0, "missingEn": 0, "done": 0,
+		},
+		"tags":    sortedTags(tags),
+		"families": out,
+		"csv":     map[string]any{},
+		"history": map[string]any{"count": 0, "builds": []any{}},
+		"editStats": map[string]int{"total": 0, "zh": 0, "en": 0},
+	})
+}
+
+func sortedTags(m map[string]bool) []string {
+	order := map[string]int{"CALL": 0, "RESPONSE": 1, "NONE": 2}
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	for i := 0; i < len(out); i++ {
+		for j := i + 1; j < len(out); j++ {
+			a, b := out[i], out[j]
+			oa, ob := order[a], order[b]
+			if oa > ob || (oa == ob && a > b) {
+				out[i], out[j] = out[j], out[i]
+			}
+		}
+	}
+	return out
+}
+
+// ---------------------------------------------------------------- 音频
+
+// handleAudio 以 /audio/<key>.ogg 提供源文件，支持 Range（拖动进度条）。
+func (s *Server) handleAudio(w http.ResponseWriter, r *http.Request) {
+	raw := strings.TrimPrefix(r.URL.Path, "/audio/")
+	if name, err := url.PathUnescape(raw); err == nil {
+		raw = name
+	}
+	key := strings.TrimSuffix(filepath.Base(raw), filepath.Ext(raw))
+
+	s.mu.RLock()
+	lib := s.cfg.Find("")
+	s.mu.RUnlock()
+	if lib == nil {
+		httpError(w, http.StatusConflict, "还没有选择素材库")
+		return
+	}
+	full := filepath.Join(lib.Path, key+".ogg")
+	if !isInside(lib.Path, full) {
+		httpError(w, http.StatusForbidden, "非法路径")
+		return
+	}
+	f, err := os.Open(full)
+	if err != nil {
+		httpError(w, http.StatusNotFound, "文件不存在")
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, "读取状态失败")
+		return
+	}
+	w.Header().Set("Content-Type", "audio/ogg")
+	w.Header().Set("Cache-Control", "no-store, must-revalidate")
+	// ServeContent 负责 Range / Content-Length / 206
+	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+}
+
+// ---------------------------------------------------------------- 静态资源
+
+func (s *Server) staticHandler() http.Handler {
+	sub, err := fs.Sub(webdist.Files, "dist")
+	if err != nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			httpError(w, http.StatusInternalServerError, "前端资源缺失")
+		})
+	}
+	fileServer := http.FileServer(http.FS(sub))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p := strings.TrimPrefix(r.URL.Path, "/")
+		if p == "" {
+			p = "index.html"
+		}
+		if _, err := fs.Stat(sub, p); err != nil {
+			// SPA 回退：未知路径交给 index.html
+			r = r.Clone(r.Context())
+			r.URL.Path = "/"
+			http.ServeFileFS(w, r, sub, "index.html")
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		fileServer.ServeHTTP(w, r)
+	})
+}
+
+// ---------------------------------------------------------------- 工具
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func httpError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]any{"ok": false, "error": msg})
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
+}
+
+func isInside(root, target string) bool {
+	rel, err := filepath.Rel(root, target)
+	if err != nil {
+		return false
+	}
+	return !strings.HasPrefix(rel, "..") && !errors.Is(err, os.ErrInvalid)
+}

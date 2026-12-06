@@ -1,0 +1,15 @@
+* text=auto eol=lf
+
+*.go    text eol=lf
+*.md    text eol=lf
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.ts    text eol=lf
+*.vue   text eol=lf
+*.json  text eol=lf
+*.bat   text eol=crlf
+
+*.ogg   binary
+*.png   binary
+*.exe   binary
+*.db    binary
