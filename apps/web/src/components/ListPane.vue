@@ -11,6 +11,12 @@ const { t } = useI18n()
 const famKey = (f: Family) => f.tag + '|' + f.family
 const isOpen = (f: Family) => app.expanded.has(famKey(f)) || app.filter.q.trim() !== ''
 
+// 整族备注都一样时没必要每行重复，收进 title
+function ctxVaries(f: Family) {
+  const set = new Set(f.slots.filter((x) => x.ctx).map((x) => x.ctx))
+  return set.size > 1
+}
+
 function state(f: Family) {
   const n = f.slots.filter((s) => app.selected.has(s.key)).length
   return { all: n > 0 && n === f.slots.length, some: n > 0 && n < f.slots.length }
@@ -51,7 +57,12 @@ function state(f: Family) {
 
           <Transition name="expand">
             <div v-if="isOpen(item.fam)" class="slots">
-              <SlotRow v-for="slot in item.slots" :key="slot.key" :slot="slot" />
+              <SlotRow
+                v-for="slot in item.slots"
+                :key="slot.key"
+                :slot="slot"
+                :ctx-varies="ctxVaries(item.fam)"
+              />
             </div>
           </Transition>
         </div>

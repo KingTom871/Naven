@@ -23,15 +23,23 @@ const app = useApp()
 const { locale } = useI18n()
 
 const narrow = ref(false)
-const mq = window.matchMedia('(max-width: 1180px)')
-const syncNarrow = () => (narrow.value = mq.matches)
+const mq = window.matchMedia('(max-width: 1100px)')
+const syncNarrow = () => {
+  narrow.value = mq.matches
+  app.narrow = mq.matches
+}
 
 const theme = computed(() => (app.prefs.theme === 'dark' ? darkTheme : null))
 const overrides = computed(() => themeOverrides(app.prefs.theme, app.prefs.primary))
 const nLocale = computed(() => (app.prefs.lang === 'zh' ? zhCN : enUS))
 const nDateLocale = computed(() => (app.prefs.lang === 'zh' ? dateZhCN : dateEnUS))
 
-const drawerMode = computed(() => narrow.value)
+// 窄屏一律退回经典布局，右侧面板走抽屉，避免多栏挤在一起
+const layout = computed(() => (narrow.value ? 'classic' : app.prefs.layout))
+// 窄屏时面板以抽屉形式浮在上面，宽屏时占一列
+const overlay = computed(() => narrow.value)
+
+const ALL = ['mode', 'materials', 'summary', 'csv', 'history', 'build']
 
 onMounted(async () => {
   syncNarrow()
@@ -68,15 +76,36 @@ watch(
       <div
         class="shell"
         :data-theme="app.prefs.theme"
-        :data-density="app.prefs.layout"
-        :data-drawer="app.drawer && drawerMode ? 'open' : 'closed'"
+        :data-layout="layout"
+        :data-narrow="narrow ? 'true' : 'false'"
+        :data-panel="app.panel ? 'open' : 'closed'"
       >
         <TopBar />
-        <main class="main">
+
+        <main v-if="layout === 'classic'" class="main">
           <ListPane />
-          <div v-if="drawerMode" class="scrim" @click="app.drawer = false" />
-          <SidePanel />
+          <div v-if="overlay && app.panel" class="scrim" @click="app.panel = false" />
+          <SidePanel :parts="ALL" />
         </main>
+
+        <main v-else-if="layout === 'threeCol'" class="main three">
+          <SidePanel class="col-left" :parts="['materials', 'summary']" />
+          <ListPane />
+          <SidePanel class="col-right" :parts="['mode', 'csv', 'history', 'build']" />
+        </main>
+
+        <template v-else>
+          <main class="main docked">
+            <ListPane />
+          </main>
+          <SidePanel
+            class="dock"
+            docked
+            tabbed
+            :parts="['mode', 'materials', 'summary', 'csv', 'history']"
+          />
+        </template>
+
         <AddLibModal />
         <CsvModal />
         <WritebackModal />

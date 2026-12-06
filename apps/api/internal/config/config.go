@@ -43,13 +43,13 @@ type Config struct {
 // Prefs 是用户个性化设置，跟人走而不是跟程序目录走。
 type Prefs struct {
 	Theme   string `json:"theme"`   // dark | light
-	Layout  string `json:"layout"`  // compact | standard | roomy
+	Layout  string `json:"layout"`  // classic | threeCol | dock
 	Primary string `json:"primary"` // 主色
 	Lang    string `json:"lang"`    // zh | en
 }
 
 func DefaultPrefs() Prefs {
-	return Prefs{Theme: "dark", Layout: "standard", Primary: "#7C8CF8", Lang: "zh"}
+	return Prefs{Theme: "dark", Layout: "classic", Primary: "#7C8CF8", Lang: "zh"}
 }
 
 type Paths struct {
@@ -128,6 +128,12 @@ func NewPaths(root string) (Paths, error) {
 	// 配置优先放文档目录；没权限或不存在就退回程序目录，别让程序起不来
 	fallback := filepath.Join(root, "work", "config")
 	p.Config = fallback
+	if custom := os.Getenv("NAVEN_CONFIG"); custom != "" {
+		if err := os.MkdirAll(custom, 0o755); err == nil {
+			p.Config = custom
+			return p, nil
+		}
+	}
 	if docs, ok := DocumentsDir(); ok {
 		candidate := filepath.Join(docs, "Naven")
 		if err := os.MkdirAll(candidate, 0o755); err == nil {
@@ -176,9 +182,9 @@ func LoadPrefs(p Paths) Prefs {
 		prefs.Theme = "dark"
 	}
 	switch prefs.Layout {
-	case "compact", "standard", "roomy":
+	case "classic", "threeCol", "dock":
 	default:
-		prefs.Layout = "standard"
+		prefs.Layout = "classic"
 	}
 	if prefs.Primary == "" {
 		prefs.Primary = DefaultPrefs().Primary
@@ -190,6 +196,9 @@ func LoadPrefs(p Paths) Prefs {
 }
 
 func SavePrefs(p Paths, prefs Prefs) error { return writeJSON(p.PrefsFile(), prefs) }
+
+// FallbackConfigDir 是配置目录写不进去时的备用位置。
+func FallbackConfigDir(p Paths) string { return filepath.Join(p.Root, "work", "config") }
 
 func writeJSON(path string, v any) error {
 	raw, err := json.MarshalIndent(v, "", " ")

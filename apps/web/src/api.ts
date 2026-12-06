@@ -120,7 +120,7 @@ export interface Data {
 
 export interface Prefs {
   theme: 'dark' | 'light'
-  layout: 'compact' | 'standard' | 'roomy'
+  layout: 'classic' | 'threeCol' | 'dock'
   primary: string
   lang: 'zh' | 'en'
 }

@@ -4,10 +4,21 @@ import { NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
 import { ui } from '../ui'
-import type { Upload } from '../api'
+import type { Anomaly, CsvProfile, Upload } from '../api'
+
+const props = withDefaults(
+  defineProps<{
+    parts?: string[]
+    tabbed?: boolean
+    docked?: boolean
+  }>(),
+  { parts: () => ['mode', 'materials', 'summary', 'csv', 'history', 'build'], tabbed: false, docked: false }
+)
 
 const app = useApp()
-const { t } = useI18n()
+const { t, te } = useI18n()
+
+const has = (k: string) => props.parts.includes(k)
 
 const modes = computed(() => [
   { key: 'all', title: t('mode.all'), desc: t('mode.allDesc') },
@@ -17,6 +28,27 @@ const modes = computed(() => [
 
 const plan = computed(() => app.plan)
 
+/* 标签分页（底部 Dock 用） */
+const tabs = computed(() => props.parts.filter((p) => p !== 'build'))
+const active = ref('mode')
+const currentTab = computed(() => (tabs.value.includes(active.value) ? active.value : tabs.value[0]))
+
+/* 文案映射 */
+function anomLabel(a: Anomaly) {
+  const key = 'anom.' + a.type
+  return te(key) ? t(key) : a.label
+}
+const DELIMS: Record<string, string> = { ',': 'comma', ';': 'semicolon', '\t': 'tab', '|': 'pipe' }
+function delimiterName(p: CsvProfile) {
+  const key = DELIMS[p.delimiter || '']
+  return key ? t('delim.' + key) : p.delimiterLabel || ''
+}
+function strategyName(p: CsvProfile) {
+  const key = 'csv.' + (p.strategy || '')
+  return p.strategy && te(key) ? t(key) : p.strategyLabel || t('csv.missing')
+}
+
+/* 素材 */
 const over = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 
@@ -46,6 +78,7 @@ function playMat(m: Upload) {
 }
 audio.addEventListener('ended', () => (playing.value = null))
 
+/* 生成 */
 const busy = ref(false)
 const result = ref('')
 
@@ -70,6 +103,7 @@ async function runBuild() {
   }
 }
 
+/* 历史 */
 async function revert(id: number, restore: boolean) {
   if (!confirm(restore ? t('hist.confirmRevert') : t('hist.confirmRemove'))) return
   try {
@@ -94,9 +128,30 @@ function openWriteback() {
 </script>
 
 <template>
-  <aside class="side">
-    <div class="side-scroll">
-      <div class="card">
+  <aside class="side" :class="{ docked, tabbed }">
+    <div v-if="tabbed" class="dock-tabs">
+      <button
+        v-for="tab in tabs"
+        :key="tab"
+        :class="{ on: currentTab === tab }"
+        @click="active = tab"
+      >
+        {{ t('parts.' + tab) }}
+      </button>
+      <div class="grow" />
+      <n-button
+        size="small"
+        type="primary"
+        :loading="busy"
+        :disabled="!plan.total || !!plan.error"
+        @click="runBuild"
+      >
+        {{ busy ? t('build.running') : `${t('build.action')} (${plan.total})` }}
+      </n-button>
+    </div>
+
+    <div class="side-scroll" v-show="!tabbed">
+      <div v-if="has('mode')" class="card">
         <h3>{{ t('mode.title') }}</h3>
         <div
           v-for="m in modes"
@@ -113,7 +168,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div class="card">
+      <div v-if="has('materials')" class="card">
         <h3>{{ t('mat.title') }} <span class="muted">{{ app.materials.length || '' }}</span></h3>
         <div
           class="drop"
@@ -145,7 +200,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div class="card">
+      <div v-if="has('summary')" class="card">
         <h3>{{ t('sum.title') }}</h3>
         <div v-if="!plan.total" class="muted" style="font-size: 11px">{{ t('sum.none') }}</div>
         <div v-else class="chips">
@@ -157,13 +212,13 @@ function openWriteback() {
         </div>
       </div>
 
-      <div class="card">
+      <div v-if="has('csv')" class="card">
         <h3>{{ t('csv.title') }}</h3>
         <div v-for="which in (['zh', 'en'] as const)" :key="which">
           <div v-if="app.csv[which]" class="csvcard" :class="{ bad: !app.csv[which].ok }">
             <div class="csvhead">
-              <span class="csvname">{{ which === 'zh' ? '中' : '英' }} {{ app.csv[which].name }}</span>
-              <span class="csvstrat">{{ app.csv[which].strategyLabel || t('csv.missing') }}</span>
+              <span class="csvname">{{ t('csv.' + which) }} {{ app.csv[which].name }}</span>
+              <span class="csvstrat">{{ strategyName(app.csv[which]) }}</span>
               <div class="grow" />
               <n-button size="tiny" quaternary @click="ui.csvWhich = which; ui.csv = true">
                 {{ t('csv.adjust') }}
@@ -172,10 +227,10 @@ function openWriteback() {
             <div class="csvmeta">
               <template v-if="app.csv[which].ok">
                 {{ app.csv[which].encoding }} · {{ app.csv[which].eolStyle }} ·
-                {{ app.csv[which].delimiterLabel }} · {{ app.csv[which].records }} {{ t('csv.rows') }} /
+                {{ delimiterName(app.csv[which]) }} · {{ app.csv[which].records }} {{ t('csv.rows') }} /
                 {{ app.csv[which].keys }} {{ t('csv.keyCount') }}
               </template>
-              <template v-else>{{ app.csv[which].error || t('csv.notFound') }}</template>
+              <template v-else>{{ t('csv.notFound') }}</template>
             </div>
             <div v-if="app.csv[which].anomalies?.length" class="csvanom">
               <span
@@ -185,7 +240,7 @@ function openWriteback() {
                 :class="{ warn: ['unbalanced_quote', 'swallowed', 'ambiguous_split'].includes(a.type) }"
                 :title="a.detail || ''"
               >
-                {{ a.label }}<template v-if="a.count"> {{ a.count }}</template>
+                {{ a.count ? `${anomLabel(a)} ${a.count}` : anomLabel(a) }}
               </span>
             </div>
           </div>
@@ -198,7 +253,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div class="card">
+      <div v-if="has('history')" class="card">
         <h3>{{ t('hist.title') }} <span class="muted">{{ app.history.count || '' }}</span></h3>
         <div v-if="!app.history.builds?.length" class="muted" style="font-size: 11px">
           {{ t('hist.empty') }}
@@ -221,7 +276,71 @@ function openWriteback() {
       </div>
     </div>
 
-    <div class="buildbar">
+    <div v-if="tabbed" class="dock-body">
+      <div v-if="currentTab === 'mode'" class="card flat">
+        <div
+          v-for="m in modes"
+          :key="m.key"
+          class="mode-card"
+          :class="{ on: app.mode === m.key }"
+          @click="app.mode = m.key"
+        >
+          <input type="radio" :checked="app.mode === m.key" readonly style="margin-top: 3px" />
+          <div>
+            <b>{{ m.title }}</b>
+            <span>{{ m.desc }}</span>
+          </div>
+        </div>
+      </div>
+      <div v-else-if="currentTab === 'summary'" class="card flat">
+        <div v-if="!plan.total" class="muted" style="font-size: 11px">{{ t('sum.none') }}</div>
+        <div v-else class="chips">
+          <span class="chip">{{ t('sum.files') }} <b>{{ plan.total }}</b></span>
+          <span class="chip">{{ t('sum.replace') }} <b>{{ plan.counts.material }}</b></span>
+          <span class="chip">{{ t('sum.blank') }} <b>{{ plan.counts.blank }}</b></span>
+          <span class="chip">{{ t('sum.keep') }} <b>{{ plan.counts.keep }}</b></span>
+        </div>
+      </div>
+      <div v-else-if="currentTab === 'materials'" class="card flat">
+        <div class="drop small" :class="{ over }" @click="fileInput?.click()">
+          {{ app.materials.length ? '＋' : t('mat.empty') }}
+        </div>
+        <ul v-if="app.materials.length" class="mats row-mats">
+          <li v-for="(m, i) in app.materials" :key="m.id" class="mat">
+            <span class="no">{{ i + 1 }}</span>
+            <span class="nm" :title="m.name">{{ m.name }}</span>
+            <span class="ops">
+              <button @click="app.removeMaterial(m.id)">✕</button>
+            </span>
+          </li>
+        </ul>
+      </div>
+      <div v-else-if="currentTab === 'csv'" class="card flat">
+        <div v-for="which in (['zh', 'en'] as const)" :key="which" class="dock-line">
+          <span class="mono">{{ t('csv.' + which) }} {{ app.csv[which]?.name }}</span>
+          <span class="muted">{{ strategyName(app.csv[which]) }}</span>
+          <n-button size="tiny" quaternary @click="ui.csvWhich = which; ui.csv = true">
+            {{ t('csv.adjust') }}
+          </n-button>
+        </div>
+        <div v-if="app.editStats.total" class="csvfoot">
+          <span>{{ t('edit.unsaved', { n: app.editStats.total }) }}</span>
+          <n-button size="tiny" type="primary" @click="openWriteback">{{ t('edit.sync') }}</n-button>
+        </div>
+      </div>
+      <div v-else-if="currentTab === 'history'" class="card flat">
+        <div v-if="!app.history.builds?.length" class="muted" style="font-size: 11px">
+          {{ t('hist.empty') }}
+        </div>
+        <div v-else class="dock-line" v-for="b in app.history.builds.slice(0, 6)" :key="b.id">
+          <span class="mono">{{ b.ts.slice(5, 16) }}</span>
+          <span class="muted">+{{ b.counts.material || 0 }} / ∅{{ b.counts.blank || 0 }}</span>
+          <button class="link" @click="revert(b.id, true)">↺</button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="!tabbed && has('build')" class="buildbar">
       <n-button
         type="primary"
         block

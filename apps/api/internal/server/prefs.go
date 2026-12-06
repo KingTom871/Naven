@@ -28,7 +28,7 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 		prefs.Theme = body.Theme
 	}
 	switch body.Layout {
-	case "compact", "standard", "roomy":
+	case "classic", "threeCol", "dock":
 		prefs.Layout = body.Layout
 	}
 	if body.Primary != "" {
@@ -39,6 +39,17 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	s.prefs = prefs
 	err := config.SavePrefs(s.paths, prefs)
+	if err != nil {
+		// 文档目录不可写时，换到程序目录继续用，别每次保存都失败
+		fallback := config.FallbackConfigDir(s.paths)
+		if fallback != s.paths.Config {
+			s.paths.Config = fallback
+			err = config.SavePrefs(s.paths, prefs)
+			if err == nil {
+				_ = config.Save(s.paths, s.cfg)
+			}
+		}
+	}
 	s.mu.Unlock()
 	if err != nil {
 		httpError(w, http.StatusInternalServerError, "保存失败")

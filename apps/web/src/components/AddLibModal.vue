@@ -46,9 +46,22 @@ watch(
   (open) => {
     if (!open) return
     loadRoots()
-    go(app.data?.lib?.path || '.')
+    // 默认落在程序运行目录；服务端 path 为空时用它自己的 root
+    go('')
   }
 )
+
+function isCurrent(target: string) {
+  const norm = (v: string) => v.replace(/[\\/]+$/, '').toLowerCase()
+  return norm(target) === norm(path.value)
+}
+
+const isDrive = (v: string) => /^[a-zA-Z]:\\?$/.test(v)
+
+function icon(r: { name: string; path: string }) {
+  if (isDrive(r.path)) return '▣'
+  return '▸'
+}
 
 async function add() {
   busy.value = true
@@ -70,22 +83,25 @@ async function add() {
       <n-button size="small" @click="go(path)">{{ t('addLib.go') }}</n-button>
     </div>
 
-    <div class="chips" style="margin-bottom: 8px">
-      <button v-for="r in roots" :key="r.path" class="chip" @click="go(r.path)">{{ r.name }}</button>
+    <div class="roots" style="margin-bottom: 8px">
+      <button
+        v-for="r in roots"
+        :key="r.path"
+        class="rootbtn"
+        :class="{ on: isCurrent(r.path) }"
+        :title="r.path"
+        @click="go(r.path)"
+      >
+        <span class="ico">{{ icon(r) }}</span>{{ r.name }}
+      </button>
     </div>
 
     <div class="mono muted" style="font-size: 11px; margin-bottom: 6px">{{ path }}</div>
 
-    <div style="max-height: 240px; overflow-y: auto; border: 1px solid var(--nv-border); border-radius: 8px">
-      <div v-if="parent" class="row" style="padding: 5px 9px; cursor: pointer" @click="go(parent)">↑ {{ t('addLib.up') }}</div>
-      <div
-        v-for="d in dirs"
-        :key="d.path"
-        class="row"
-        style="padding: 5px 9px; cursor: pointer"
-        @click="go(d.path)"
-      >
-        ▸ {{ d.name }}
+    <div class="dirlist">
+      <div v-if="parent" class="dirrow" @click="go(parent)">↑ {{ t('addLib.up') }}</div>
+      <div v-for="d in dirs" :key="d.path" class="dirrow" @click="go(d.path)">
+        <span class="ico">▸</span>{{ d.name }}
       </div>
     </div>
 

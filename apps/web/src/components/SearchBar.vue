@@ -12,7 +12,8 @@ const tagOptions = computed(() => ['ALL', ...(app.data?.tags ?? [])])
 <template>
   <div class="toolbar">
     <n-input v-model:value="app.filter.q" :placeholder="t('search')" size="small" clearable class="search" />
-    <div class="seg">
+
+    <div class="seg tags">
       <button
         v-for="tag in tagOptions"
         :key="tag"
@@ -22,9 +23,11 @@ const tagOptions = computed(() => ['ALL', ...(app.data?.tags ?? [])])
         {{ tag === 'ALL' ? t('filter.all') : tag === 'NONE' ? '—' : tag }}
       </button>
     </div>
-    <n-checkbox v-model:checked="app.filter.hideDone">{{ t('filter.hideDone') }}</n-checkbox>
-    <n-checkbox v-model:checked="app.filter.onlySel">{{ t('filter.onlySel') }}</n-checkbox>
-    <div class="grow" />
-    <n-button size="small" quaternary @click="app.clearSelection()">{{ t('bar.clear') }}</n-button>
+
+    <div class="toolbar-right">
+      <n-checkbox v-model:checked="app.filter.hideDone">{{ t('filter.hideDone') }}</n-checkbox>
+      <n-checkbox v-model:checked="app.filter.onlySel">{{ t('filter.onlySel') }}</n-checkbox>
+      <n-button size="small" quaternary @click="app.clearSelection()">{{ t('bar.clear') }}</n-button>
+    </div>
   </div>
 </template>

@@ -5,13 +5,14 @@ import { useI18n } from 'vue-i18n'
 import type { Slot } from '../api'
 import { useApp } from '../store'
 
-const props = defineProps<{ slot: Slot }>()
+const props = withDefaults(defineProps<{ slot: Slot; ctxVaries?: boolean }>(), {
+  ctxVaries: false
+})
 const app = useApp()
 const { t } = useI18n()
 
 const selected = computed(() => app.selected.has(props.slot.key))
 const tone = computed(() => app.overrides.get(props.slot.key) ?? null)
-const roomy = computed(() => app.prefs.layout === 'roomy')
 
 const playing = ref(false)
 const audio = new Audio()
@@ -58,7 +59,12 @@ const cancel = () => (editing.value = '')
 </script>
 
 <template>
-  <div class="slot" :class="{ on: selected }" @click="app.toggleSlot(slot.key)">
+  <div
+    class="slot"
+    :class="{ on: selected }"
+    :title="slot.ctx && !ctxVaries ? slot.ctx : ''"
+    @click="app.toggleSlot(slot.key)"
+  >
     <n-checkbox :checked="selected" @click.stop @update:checked="app.toggleSlot(slot.key)" />
     <span class="idx">#{{ slot.idx ?? '—' }}</span>
     <n-button size="tiny" circle quaternary @click.stop="play()">
@@ -108,7 +114,7 @@ const cancel = () => (editing.value = '')
         </template>
       </div>
 
-      <div v-if="roomy && slot.ctx" class="line ctx">
+      <div v-if="slot.ctx && ctxVaries" class="line ctx">
         <span class="tx">{{ slot.ctx }}</span>
       </div>
     </div>

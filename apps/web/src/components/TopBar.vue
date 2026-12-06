@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { NSelect, NButton, NColorPicker, NPopover } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
@@ -19,10 +19,17 @@ const currentId = computed({
   }
 })
 
+const pickerOpen = ref(false)
+function onPick(v: string) {
+  // 取色器初始化时也会冒一次 update:value，弹层没开就不采纳
+  if (!pickerOpen.value) return
+  app.setPrimary(v)
+}
+
 const layouts = [
-  { key: 'compact', label: 'layout.compact' },
-  { key: 'standard', label: 'layout.standard' },
-  { key: 'roomy', label: 'layout.roomy' }
+  { key: 'classic', label: 'layout.classic' },
+  { key: 'threeCol', label: 'layout.threeCol' },
+  { key: 'dock', label: 'layout.dock' }
 ] as const
 
 function toggleTheme(e: MouseEvent) {
@@ -61,7 +68,7 @@ async function removeLib() {
         v-model:value="currentId"
         :options="libOptions"
         size="small"
-        style="width: 168px"
+        class="libselect"
         :placeholder="t('lib.none')"
       />
       <n-button size="small" @click="ui.addLib = true">{{ t('lib.add') }}</n-button>
@@ -96,7 +103,7 @@ async function removeLib() {
       <span v-else>☀</span>
     </button>
 
-    <n-popover v-if="app.loaded" trigger="click" placement="bottom-end" :show-arrow="false">
+    <n-popover v-if="app.loaded" v-model:show="pickerOpen" trigger="click" placement="bottom-end" :show-arrow="false">
       <template #trigger>
         <button class="color-dot" :style="{ background: app.prefs.primary }" title="primary" />
       </template>
@@ -107,11 +114,19 @@ async function removeLib() {
           :swatches="presets.map((p) => p.color)"
           :modes="['hex']"
           style="width: 232px"
-          @update:value="(v: string) => app.setPrimary(v)"
+          @update:value="onPick"
         />
       </div>
     </n-popover>
 
-    <button class="icon-btn drawer-btn" title="panel" @click="app.drawer = !app.drawer">☰</button>
+    <button
+      v-if="app.prefs.layout === 'classic' || app.narrow"
+      class="icon-btn"
+      :class="{ 'panel-on': app.panel }"
+      :title="app.panel ? 'hide panel' : 'show panel'"
+      @click="app.panel = !app.panel"
+    >
+      ☰
+    </button>
   </header>
 </template>

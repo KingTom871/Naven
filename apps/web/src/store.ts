@@ -17,13 +17,14 @@ export const useApp = defineStore('app', {
 
     prefs: {
       theme: 'dark',
-      layout: 'standard',
+      layout: 'classic',
       primary: '#7C8CF8',
       lang: 'zh'
     } as Prefs,
 
     loaded: false,
-    drawer: false,
+    panel: true,
+    narrow: false,
     activeFamily: '' as string,
     busy: false,
     toast: '',

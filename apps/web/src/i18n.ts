@@ -1,7 +1,7 @@
 import { createI18n } from 'vue-i18n'
 
 const zh = {
-  app: { name: 'Naven', sub: 'Ready or Not 语音替换台' },
+  app: { name: 'Naven', sub: 'Ready or Not Mod制作器' },
 
   lib: { label: '素材库', add: '添加目录', remove: '移除', none: '还没有素材库' },
 
@@ -13,9 +13,9 @@ const zh = {
 
   layout: {
     label: '排版',
-    compact: '紧凑',
-    standard: '标准',
-    roomy: '宽松'
+    classic: '经典',
+    threeCol: '三栏',
+    dock: '底部'
   },
 
   theme: { dark: '深色', light: '浅色' },
@@ -45,6 +45,8 @@ const zh = {
   },
 
   csv: {
+    zh: '中',
+    en: '英',
     title: '台词表',
     adjust: '调整',
     missing: '读不到',
@@ -66,6 +68,20 @@ const zh = {
     quote: '标准 CSV',
     line: '逐行切分',
     middle: '首尾拼接'
+  },
+
+  delim: { comma: '逗号', semicolon: '分号', tab: '制表符', pipe: '竖线' },
+
+  parts: { mode: '模式', materials: '素材', summary: '概览', csv: '台词表', history: '历史' },
+
+  anom: {
+    unbalanced_quote: '引号不闭合',
+    multiline: '跨行记录',
+    duplicate_key: '重复 Key',
+    blank_line: '空行',
+    column_variance: '列数不一致',
+    swallowed: '有条目读不到',
+    ambiguous_split: '边界不明确'
   },
 
   hist: {
@@ -125,7 +141,7 @@ const zh = {
 }
 
 const en: typeof zh = {
-  app: { name: 'Naven', sub: 'Voice replacement for Ready or Not' },
+  app: { name: 'Naven', sub: 'Mod Maker for Ready or Not' },
 
   lib: { label: 'Library', add: 'Add folder', remove: 'Remove', none: 'No library yet' },
 
@@ -137,9 +153,9 @@ const en: typeof zh = {
 
   layout: {
     label: 'Layout',
-    compact: 'Compact',
-    standard: 'Standard',
-    roomy: 'Roomy'
+    classic: 'Classic',
+    threeCol: 'Three',
+    dock: 'Dock'
   },
 
   theme: { dark: 'Dark', light: 'Light' },
@@ -169,6 +185,8 @@ const en: typeof zh = {
   },
 
   csv: {
+    zh: 'ZH',
+    en: 'EN',
     title: 'Subtitles',
     adjust: 'Adjust',
     missing: 'unreadable',
@@ -190,6 +208,20 @@ const en: typeof zh = {
     quote: 'Standard CSV',
     line: 'Line split',
     middle: 'First / last'
+  },
+
+  delim: { comma: 'comma', semicolon: 'semicolon', tab: 'tab', pipe: 'pipe' },
+
+  parts: { mode: 'Mode', materials: 'Materials', summary: 'Selection', csv: 'Subtitles', history: 'History' },
+
+  anom: {
+    unbalanced_quote: 'Unclosed quote',
+    multiline: 'Multi-line record',
+    duplicate_key: 'Duplicate key',
+    blank_line: 'Blank line',
+    column_variance: 'Column mismatch',
+    swallowed: 'Unreadable rows',
+    ambiguous_split: 'Ambiguous split'
   },
 
   hist: {

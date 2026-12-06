@@ -391,8 +391,16 @@ func (s *Server) staticHandler() http.Handler {
 		}
 		if _, err := os.Stat(filepath.Join(s.paths.Web, filepath.FromSlash(clean))); err != nil {
 			// 前端是单页应用，未知路径回落到 index.html
+			w.Header().Set("Cache-Control", "no-cache")
 			http.ServeFile(w, r, indexPath)
 			return
+		}
+		if strings.HasPrefix(clean, "assets/") {
+			// 文件名带哈希，可以长期缓存
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			// index.html 必须每次校验，否则改了前端用户看不到
+			w.Header().Set("Cache-Control", "no-cache")
 		}
 		fileServer.ServeHTTP(w, r)
 	})
