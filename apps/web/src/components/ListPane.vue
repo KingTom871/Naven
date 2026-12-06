@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
 import type { Family } from '../api'
 import SearchBar from './SearchBar.vue'
 import SlotRow from './SlotRow.vue'
 
 const app = useApp()
+const { t } = useI18n()
+
 const famKey = (f: Family) => f.tag + '|' + f.family
-const isOpen = (f: Family) =>
-  app.expanded.has(famKey(f)) || app.filter.q.trim() !== '' || app.filter.status !== 'all'
+const isOpen = (f: Family) => app.expanded.has(famKey(f)) || app.filter.q.trim() !== ''
 
 function state(f: Family) {
   const n = f.slots.filter((s) => app.selected.has(s.key)).length
@@ -20,7 +22,7 @@ function state(f: Family) {
     <SearchBar />
     <div class="list">
       <div v-if="!app.families.length" class="empty fade-in">
-        {{ app.data?.empty ? '—' : '—' }}
+        {{ app.data?.empty ? t('lib.none') : t('common.none') }}
       </div>
 
       <div class="famlist">

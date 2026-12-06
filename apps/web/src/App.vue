@@ -14,7 +14,6 @@ import { useApp } from './store'
 import { applyCssVars, themeOverrides } from './theme'
 import TopBar from './components/TopBar.vue'
 import ListPane from './components/ListPane.vue'
-import BoardPane from './components/BoardPane.vue'
 import SidePanel from './components/SidePanel.vue'
 import AddLibModal from './components/AddLibModal.vue'
 import CsvModal from './components/CsvModal.vue'
@@ -32,8 +31,7 @@ const overrides = computed(() => themeOverrides(app.prefs.theme, app.prefs.prima
 const nLocale = computed(() => (app.prefs.lang === 'zh' ? zhCN : enUS))
 const nDateLocale = computed(() => (app.prefs.lang === 'zh' ? dateZhCN : dateEnUS))
 
-const pane = computed(() => (app.prefs.layout === 'board' ? BoardPane : ListPane))
-const drawerMode = computed(() => app.prefs.layout === 'focus' || narrow.value)
+const drawerMode = computed(() => narrow.value)
 
 onMounted(async () => {
   syncNarrow()
@@ -70,12 +68,12 @@ watch(
       <div
         class="shell"
         :data-theme="app.prefs.theme"
-        :data-layout="app.prefs.layout"
+        :data-density="app.prefs.layout"
         :data-drawer="app.drawer && drawerMode ? 'open' : 'closed'"
       >
         <TopBar />
         <main class="main">
-          <component :is="pane" />
+          <ListPane />
           <div v-if="drawerMode" class="scrim" @click="app.drawer = false" />
           <SidePanel />
         </main>

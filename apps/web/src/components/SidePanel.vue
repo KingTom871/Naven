@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NButton, NTag, NProgress, NSpin } from 'naive-ui'
+import { NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
 import { ui } from '../ui'
@@ -17,7 +17,6 @@ const modes = computed(() => [
 
 const plan = computed(() => app.plan)
 
-/* 素材拖放 */
 const over = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 
@@ -47,21 +46,21 @@ function playMat(m: Upload) {
 }
 audio.addEventListener('ended', () => (playing.value = null))
 
-/* 构建 */
 const busy = ref(false)
 const result = ref('')
 
 async function runBuild() {
   if (!plan.value.total) return
   const n = plan.value.entries.filter((e) => e.action !== 'keep').length
-  const ok = confirm(t('build.confirmTitle') + '\n\n' + t('build.confirmBody', { n }))
-  if (!ok) return
+  if (!confirm(t('build.confirmTitle') + '\n\n' + t('build.confirmBody', { n }))) return
   busy.value = true
   result.value = ''
   try {
     const res = await app.runBuild()
     if (res) {
-      result.value = `${t('build.ok', { n: res.replaced })} · ${res.freshBackups ? t('build.backups', { n: res.freshBackups }) : ''}`
+      result.value =
+        t('build.ok', { n: res.replaced }) +
+        (res.freshBackups ? ' · ' + t('build.backups', { n: res.freshBackups }) : '')
       app.notify(t('build.ok', { n: res.replaced }))
     }
   } catch (e) {
@@ -71,13 +70,11 @@ async function runBuild() {
   }
 }
 
-/* 历史 */
 async function revert(id: number, restore: boolean) {
-  const msg = restore ? '还原这批的音频？' : '只删除这条记录？'
-  if (!confirm(msg)) return
+  if (!confirm(restore ? t('hist.confirmRevert') : t('hist.confirmRemove'))) return
   try {
     const res = await app.revertBuild(id, restore)
-    if (restore) app.notify(`已还原 ${res.restored} 个文件`)
+    if (restore) app.notify(t('notify.restored', { n: res.restored }))
   } catch (e) {
     app.notify((e as Error).message, 'error')
   }
@@ -175,10 +172,10 @@ function openWriteback() {
             <div class="csvmeta">
               <template v-if="app.csv[which].ok">
                 {{ app.csv[which].encoding }} · {{ app.csv[which].eolStyle }} ·
-                {{ app.csv[which].delimiterLabel }} · {{ app.csv[which].records }} 行 /
-                {{ app.csv[which].keys }} key
+                {{ app.csv[which].delimiterLabel }} · {{ app.csv[which].records }} {{ t('csv.rows') }} /
+                {{ app.csv[which].keys }} {{ t('csv.keyCount') }}
               </template>
-              <template v-else>{{ app.csv[which].error }}</template>
+              <template v-else>{{ app.csv[which].error || t('csv.notFound') }}</template>
             </div>
             <div v-if="app.csv[which].anomalies?.length" class="csvanom">
               <span

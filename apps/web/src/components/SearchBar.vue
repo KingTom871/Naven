@@ -22,16 +22,7 @@ const tagOptions = computed(() => ['ALL', ...(app.data?.tags ?? [])])
         {{ tag === 'ALL' ? t('filter.all') : tag === 'NONE' ? '—' : tag }}
       </button>
     </div>
-    <div class="seg">
-      <button
-        v-for="st in (['all', 'todo', 'done'] as const)"
-        :key="st"
-        :class="{ on: app.filter.status === st }"
-        @click="app.filter.status = st"
-      >
-        {{ t('filter.' + st) }}
-      </button>
-    </div>
+    <n-checkbox v-model:checked="app.filter.hideDone">{{ t('filter.hideDone') }}</n-checkbox>
     <n-checkbox v-model:checked="app.filter.onlySel">{{ t('filter.onlySel') }}</n-checkbox>
     <div class="grow" />
     <n-button size="small" quaternary @click="app.clearSelection()">{{ t('bar.clear') }}</n-button>

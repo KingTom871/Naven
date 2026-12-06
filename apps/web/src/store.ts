@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { api, type Data, type Family, type Prefs, type Slot, type Upload } from './api'
 import { buildPlan, type Mode } from './plan'
+import { i18n } from './i18n'
 
 export type Tone = 'material' | 'blank' | 'keep'
 
@@ -12,15 +13,16 @@ export const useApp = defineStore('app', {
     overrides: new Map<string, Tone>(),
     expanded: new Set<string>(),
     mode: 'all' as Mode,
-    filter: { q: '', tag: 'ALL', status: 'all' as 'all' | 'todo' | 'done', onlySel: false },
+    filter: { q: '', tag: 'ALL', hideDone: false, onlySel: false },
 
     prefs: {
       theme: 'dark',
-      layout: 'split',
+      layout: 'standard',
       primary: '#7C8CF8',
       lang: 'zh'
     } as Prefs,
 
+    loaded: false,
     drawer: false,
     activeFamily: '' as string,
     busy: false,
@@ -54,8 +56,7 @@ export const useApp = defineStore('app', {
               (x.ctx || '').toLowerCase().includes(q)
           )
         }
-        if (s.filter.status === 'todo') slots = slots.filter((x) => !x.mark)
-        if (s.filter.status === 'done') slots = slots.filter((x) => !!x.mark)
+        if (s.filter.hideDone) slots = slots.filter((x) => !x.mark)
         if (slots.length === 0) continue
         out.push({ fam, slots })
       }
@@ -68,6 +69,7 @@ export const useApp = defineStore('app', {
       const res = await api.prefs()
       this.prefs = res.prefs
       await this.load()
+      this.loaded = true
     },
 
     async load() {
@@ -94,6 +96,8 @@ export const useApp = defineStore('app', {
       this.patchPrefs({ layout })
     },
     setPrimary(color: string) {
+      // 只接受 #RRGGBB，避免取色器初始化时把奇怪的值写进配置
+      if (!/^#[0-9a-fA-F]{6}$/.test(color)) return
       this.patchPrefs({ primary: color })
     },
     setLang(lang: 'zh' | 'en') {
@@ -149,19 +153,19 @@ export const useApp = defineStore('app', {
       this.selected.clear()
       this.overrides.clear()
       await this.load()
-      this.notify(`已添加 ${res.lib.name}（${res.ogg} 个文件）`)
+      this.notify(i18n.global.t('notify.libAdded', { name: res.lib.name, n: res.ogg }))
     },
     async removeLib() {
       const lib = this.data?.lib
       if (!lib) return
       await api.removeLib(lib.id, false)
       await this.load()
-      this.notify(`已移除 ${lib.name}`)
+      this.notify(i18n.global.t('notify.libRemoved', { name: lib.name }))
     },
 
     async uploadFiles(files: File[]) {
       const ogg = files.filter((f) => /\.ogg$/i.test(f.name))
-      if (ogg.length !== files.length) this.notify('只接受 .ogg 文件', 'error')
+      if (ogg.length !== files.length) this.notify(i18n.global.t('notify.onlyOgg'), 'error')
       for (const f of ogg) {
         try {
           const res = await api.upload(f)

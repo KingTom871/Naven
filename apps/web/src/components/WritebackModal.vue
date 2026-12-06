@@ -57,7 +57,7 @@ async function write() {
 }
 
 async function restore(name: string) {
-  if (!confirm(t('wb.restore') + ' ' + name + '?')) return
+  if (!confirm(t('wb.confirmRestore', { name }))) return
   busy.value = true
   try {
     await api.restoreCsv(ui.writebackWhich, name)
@@ -78,7 +78,10 @@ async function restore(name: string) {
     <n-spin :show="busy">
       <template v-if="done">
         <div style="color: var(--nv-ok); font-weight: 600">
-          {{ t('wb.done', { n: done.written, backup: done.backup || '' }) }}
+          {{ t('wb.done', { n: done.written }) }}
+          <div v-if="done.backup" class="muted" style="font-weight: 400; font-size: 11px">
+            {{ t('wb.backup', { name: done.backup }) }}
+          </div>
         </div>
       </template>
 
@@ -93,8 +96,8 @@ async function restore(name: string) {
             :key="c.key"
             style="border-left: 2px solid var(--nv-primary); padding-left: 8px; font-size: 11.5px"
           >
-            <div class="mono muted" style="font-size: 10.5px">{{ c.key }} · 第 {{ c.line }} 行</div>
-            <div style="color: #8b97a8; text-decoration: line-through">{{ c.before || '（空）' }}</div>
+            <div class="mono muted" style="font-size: 10.5px">{{ c.key }} · {{ t('wb.line', { n: c.line }) }}</div>
+            <div style="color: #8b97a8; text-decoration: line-through">{{ c.before || t('wb.emptyValue') }}</div>
             <div style="color: #9ff0c8">{{ c.after }}</div>
           </div>
         </div>

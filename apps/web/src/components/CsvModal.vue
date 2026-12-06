@@ -21,32 +21,33 @@ const busy = ref(false)
 
 const profile = computed(() => app.csv[ui.csvWhich])
 
-const encOptions = [
-  { label: '自动', value: 'auto' },
+const auto = computed(() => ({ label: t('csv.auto'), value: 'auto' }))
+const encOptions = computed(() => [
+  auto.value,
   { label: 'UTF-8', value: 'utf-8' },
   { label: 'UTF-8 BOM', value: 'utf-8-bom' },
   { label: 'GBK', value: 'gbk' },
   { label: 'UTF-16 LE', value: 'utf-16-le' },
   { label: 'UTF-16 BE', value: 'utf-16-be' }
-]
-const delimOptions = [
-  { label: '自动', value: 'auto' },
-  { label: '逗号 ,', value: ',' },
-  { label: '分号 ;', value: ';' },
-  { label: '制表符 Tab', value: '\t' },
-  { label: '竖线 |', value: '|' }
-]
-const headerOptions = [
-  { label: '自动', value: 'auto' },
-  { label: '有表头', value: 'yes' },
-  { label: '无表头', value: 'no' }
-]
-const strategyOptions = [
-  { label: '自动', value: 'auto' },
-  { label: '标准 CSV', value: 'quote' },
-  { label: '逐行切分', value: 'line' },
-  { label: '首尾拼接', value: 'middle' }
-]
+])
+const delimOptions = computed(() => [
+  auto.value,
+  { label: ',', value: ',' },
+  { label: ';', value: ';' },
+  { label: 'Tab', value: '\t' },
+  { label: '|', value: '|' }
+])
+const headerOptions = computed(() => [
+  auto.value,
+  { label: t('csv.yes'), value: 'yes' },
+  { label: t('csv.no'), value: 'no' }
+])
+const strategyOptions = computed(() => [
+  auto.value,
+  { label: t('csv.quote'), value: 'quote' },
+  { label: t('csv.line'), value: 'line' },
+  { label: t('csv.middle'), value: 'middle' }
+])
 
 watch(
   () => ui.csv,
@@ -95,47 +96,47 @@ async function apply(reset = false) {
   <n-modal v-model:show="ui.csv" preset="card" style="width: 560px" :title="t('csv.adjust')">
     <div style="display: flex; flex-direction: column; gap: 10px">
       <div>
-        <div class="muted" style="font-size: 11px; margin-bottom: 4px">文件路径（留空用默认 sub_zh/sub_en）</div>
+        <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.pathLabel') }}</div>
         <n-input v-model:value="path" size="small" :placeholder="profile?.path || ''" />
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">编码</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.encoding') }}</div>
           <n-select v-model:value="enc" :options="encOptions" size="small" @update:value="apply(false)" />
         </div>
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">分隔符</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.delimiter') }}</div>
           <n-select v-model:value="delim" :options="delimOptions" size="small" @update:value="apply(false)" />
         </div>
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">表头</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.header') }}</div>
           <n-select v-model:value="header" :options="headerOptions" size="small" @update:value="apply(false)" />
         </div>
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">读法</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.strategy') }}</div>
           <n-select v-model:value="strategy" :options="strategyOptions" size="small" @update:value="apply(false)" />
         </div>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px">
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">Key 列</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.keyCol') }}</div>
           <n-input-number v-model:value="keyCol" size="small" :min="0" :max="20" />
         </div>
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">台词列</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.textCol') }}</div>
           <n-input-number v-model:value="textCol" size="small" :min="0" :max="20" />
         </div>
         <div>
-          <div class="muted" style="font-size: 11px; margin-bottom: 4px">备注列</div>
+          <div class="muted" style="font-size: 11px; margin-bottom: 4px">{{ t('csv.ctxCol') }}</div>
           <n-input-number v-model:value="ctxCol" size="small" :min="0" :max="20" />
         </div>
       </div>
 
       <div v-if="profile?.ok" class="muted" style="font-size: 11px">
         {{ profile.encoding }} · {{ profile.eolStyle }} · {{ profile.delimiterLabel }} ·
-        {{ profile.records }} 行 / {{ profile.keys }} key · {{ profile.strategyLabel }}
+        {{ profile.records }} {{ t('csv.rows') }} / {{ profile.keys }} {{ t('csv.keyCount') }} · {{ profile.strategyLabel }}
         <div v-if="profile.reason" style="margin-top: 2px">{{ profile.reason }}</div>
       </div>
       <div v-if="profile?.sample?.length" class="mono muted" style="font-size: 10.5px">
@@ -145,7 +146,7 @@ async function apply(reset = false) {
 
     <template #footer>
       <div class="row">
-        <n-button size="small" quaternary @click="apply(true)">恢复自动</n-button>
+        <n-button size="small" quaternary @click="apply(true)">{{ t('csv.resetAuto') }}</n-button>
         <div class="grow" />
         <n-button size="small" @click="ui.csv = false">{{ t('common.cancel') }}</n-button>
         <n-button size="small" type="primary" :loading="busy" @click="apply(false)">{{ t('common.apply') }}</n-button>

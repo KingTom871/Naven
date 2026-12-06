@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, ref, nextTick } from 'vue'
 import { NCheckbox, NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import type { Slot } from '../api'
@@ -11,6 +11,7 @@ const { t } = useI18n()
 
 const selected = computed(() => app.selected.has(props.slot.key))
 const tone = computed(() => app.overrides.get(props.slot.key) ?? null)
+const roomy = computed(() => app.prefs.layout === 'roomy')
 
 const playing = ref(false)
 const audio = new Audio()
@@ -26,7 +27,6 @@ function play() {
   audio.play().then(() => (playing.value = true)).catch(() => (playing.value = false))
 }
 
-/* 行内改台词 */
 const editing = ref<'' | 'zh' | 'en'>('')
 const draft = ref('')
 
@@ -54,18 +54,12 @@ async function commit() {
   }
 }
 
-function cancel() {
-  editing.value = ''
-}
+const cancel = () => (editing.value = '')
 </script>
 
 <template>
   <div class="slot" :class="{ on: selected }" @click="app.toggleSlot(slot.key)">
-    <n-checkbox
-      :checked="selected"
-      @click.stop
-      @update:checked="app.toggleSlot(slot.key)"
-    />
+    <n-checkbox :checked="selected" @click.stop @update:checked="app.toggleSlot(slot.key)" />
     <span class="idx">#{{ slot.idx ?? '—' }}</span>
     <n-button size="tiny" circle quaternary @click.stop="play()">
       {{ playing ? '■' : '▶' }}
@@ -89,12 +83,13 @@ function cancel() {
           @blur="commit"
         />
         <template v-else>
-          <span class="tx" :title="slot.ctx || t('edit.hint')" @click.stop="start('zh')">
+          <span class="tx" :title="t('edit.hint')" @click.stop="start('zh')">
             {{ slot.hasZh ? slot.zh : '—' }}
           </span>
-          <button v-if="slot.zhEdited" class="undo" title="revert" @click.stop="app.revertEdit(slot.key, 'zh')">↺</button>
+          <button v-if="slot.zhEdited" class="undo" :title="t('edit.revert')" @click.stop="app.revertEdit(slot.key, 'zh')">↺</button>
         </template>
       </div>
+
       <div class="line en" :class="{ edited: slot.enEdited, missing: !slot.hasEn }">
         <input
           v-if="editing === 'en'"
@@ -106,9 +101,15 @@ function cancel() {
           @blur="commit"
         />
         <template v-else>
-          <span class="tx" @click.stop="start('en')">{{ slot.hasEn ? slot.en : '—' }}</span>
-          <button v-if="slot.enEdited" class="undo" title="revert" @click.stop="app.revertEdit(slot.key, 'en')">↺</button>
+          <span class="tx" :title="t('edit.hint')" @click.stop="start('en')">
+            {{ slot.hasEn ? slot.en : '—' }}
+          </span>
+          <button v-if="slot.enEdited" class="undo" :title="t('edit.revert')" @click.stop="app.revertEdit(slot.key, 'en')">↺</button>
         </template>
+      </div>
+
+      <div v-if="roomy && slot.ctx" class="line ctx">
+        <span class="tx">{{ slot.ctx }}</span>
       </div>
     </div>
 

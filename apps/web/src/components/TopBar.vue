@@ -20,14 +20,10 @@ const currentId = computed({
 })
 
 const layouts = [
-  { key: 'split', label: '分栏' },
-  { key: 'focus', label: '专注' },
-  { key: 'board', label: '网格' }
+  { key: 'compact', label: 'layout.compact' },
+  { key: 'standard', label: 'layout.standard' },
+  { key: 'roomy', label: 'layout.roomy' }
 ] as const
-
-function switchLang() {
-  app.setLang(app.prefs.lang === 'zh' ? 'en' : 'zh')
-}
 
 function toggleTheme(e: MouseEvent) {
   const next: Mode = app.prefs.theme === 'dark' ? 'light' : 'dark'
@@ -77,22 +73,21 @@ async function removeLib() {
     <div class="chips">
       <span class="chip">{{ t('sum.files') }} <b>{{ app.totals?.files ?? 0 }}</b></span>
       <span class="chip">{{ t('sum.families') }} <b>{{ app.totals?.families ?? 0 }}</b></span>
-      <span class="chip">{{ t('filter.done') }} <b>{{ app.totals?.done ?? 0 }}</b></span>
+      <span class="chip">{{ t('stats.done') }} <b>{{ app.totals?.done ?? 0 }}</b></span>
     </div>
 
-    <div class="seg layouts">
+    <div class="seg layouts" :title="t('layout.label')">
       <button
         v-for="l in layouts"
         :key="l.key"
         :class="{ on: app.prefs.layout === l.key }"
-        :title="l.label"
         @click="app.setLayout(l.key)"
       >
-        {{ l.label }}
+        {{ t(l.label) }}
       </button>
     </div>
 
-    <button class="icon-btn" :title="app.prefs.lang" @click="switchLang">
+    <button class="icon-btn" @click="app.setLang(app.prefs.lang === 'zh' ? 'en' : 'zh')">
       {{ app.prefs.lang === 'zh' ? 'EN' : '中' }}
     </button>
 
@@ -101,9 +96,9 @@ async function removeLib() {
       <span v-else>☀</span>
     </button>
 
-    <n-popover trigger="click" placement="bottom-end" :show-arrow="false">
+    <n-popover v-if="app.loaded" trigger="click" placement="bottom-end" :show-arrow="false">
       <template #trigger>
-        <button class="color-dot" :style="{ background: app.prefs.primary }" title="主色" />
+        <button class="color-dot" :style="{ background: app.prefs.primary }" title="primary" />
       </template>
       <div style="padding: 2px">
         <n-color-picker
