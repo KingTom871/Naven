@@ -1,27 +1,52 @@
-// 配色：午夜紫底 + 可切换主色。主色由用户选，其余色阶自动推导。
+// 主题：深浅两套变量 + 主色可调。主色同时写进 CSS 变量和 Naive 的 overrides。
 import type { GlobalThemeOverrides } from 'naive-ui'
 
-export const surface = {
-  base: '#100D19',
-  panel: '#171224',
-  elevated: '#1F1830',
-  border: '#2A2340',
-  text: '#E9E4F5',
-  muted: '#928AA8',
-  ok: '#35C98A',
-  warn: '#F0B429',
-  danger: '#F2545B'
-}
+export type Mode = 'dark' | 'light'
 
 export const presets = [
-  { key: 'aurora', label: '极光紫', color: '#A78BFA' },
-  { key: 'amber', label: '琥珀', color: '#E8A33D' },
+  { key: 'indigo', label: '靛蓝', color: '#7C8CF8' },
   { key: 'teal', label: '青碧', color: '#2DD4BF' },
-  { key: 'azure', label: '星河蓝', color: '#60A5FA' },
-  { key: 'rose', label: '玫红', color: '#F472B6' }
+  { key: 'amber', label: '琥珀', color: '#E8A33D' },
+  { key: 'azure', label: '天蓝', color: '#4EA8F5' },
+  { key: 'rose', label: '玫红', color: '#F06CA8' }
 ] as const
 
 export const defaultPrimary = presets[0].color
+
+const dark = {
+  bg: '#151A22',
+  panel: '#1B212B',
+  elevated: '#232B36',
+  border: '#2A3341',
+  text: '#E6EBF2',
+  text2: '#C3CCD9',
+  muted: '#8C99AB',
+  hover: '#1F262F',
+  ok: '#35C98A',
+  warn: '#E8B44A',
+  danger: '#EF5F6B'
+}
+
+const light = {
+  bg: '#F3F6FA',
+  panel: '#FFFFFF',
+  elevated: '#FFFFFF',
+  border: '#E1E7F0',
+  text: '#182030',
+  text2: '#3B4759',
+  muted: '#68758A',
+  hover: '#EEF2F8',
+  ok: '#1E9E6A',
+  warn: '#B4741A',
+  danger: '#CE3B49'
+}
+
+export const palettes = { dark, light }
+export type Palette = typeof dark
+
+export function palette(mode: Mode): Palette {
+  return mode === 'light' ? light : dark
+}
 
 function hexToRgb(hex: string) {
   const v = hex.replace('#', '')
@@ -34,7 +59,6 @@ function rgbToHex(r: number, g: number, b: number) {
   return `#${f(r)}${f(g)}${f(b)}`
 }
 
-/** 往白或黑的方向调一点，用来生成 hover / pressed。 */
 export function shift(hex: string, ratio: number) {
   const { r, g, b } = hexToRgb(hex)
   const target = ratio > 0 ? 255 : 0
@@ -42,58 +66,94 @@ export function shift(hex: string, ratio: number) {
   return rgbToHex(r + (target - r) * t, g + (target - g) * t, b + (target - b) * t)
 }
 
-export function themeOverrides(primary: string): GlobalThemeOverrides {
+export function mix(a: string, b: string, ratio: number) {
+  const x = hexToRgb(a)
+  const y = hexToRgb(b)
+  return rgbToHex(x.r + (y.r - x.r) * ratio, x.g + (y.g - x.g) * ratio, x.b + (y.b - x.b) * ratio)
+}
+
+export function themeOverrides(mode: Mode, primary: string): GlobalThemeOverrides {
+  const p = palette(mode)
   return {
     common: {
       primaryColor: primary,
-      primaryColorHover: shift(primary, 0.18),
-      primaryColorPressed: shift(primary, -0.18),
-      primaryColorSuppl: shift(primary, 0.1),
-      bodyColor: surface.base,
-      cardColor: surface.panel,
-      modalColor: surface.elevated,
-      popoverColor: surface.elevated,
-      tableColor: surface.panel,
-      inputColor: surface.base,
-      borderColor: surface.border,
-      dividerColor: surface.border,
-      textColorBase: surface.text,
-      textColor1: surface.text,
-      textColor2: '#C9C2DC',
-      textColor3: surface.muted,
-      textColorDisabled: '#5C5470',
-      placeholderColor: '#6C6583',
-      borderRadius: '8px',
-      borderRadiusSmall: '6px',
+      primaryColorHover: shift(primary, 0.16),
+      primaryColorPressed: shift(primary, -0.16),
+      primaryColorSuppl: shift(primary, 0.08),
+      bodyColor: p.bg,
+      cardColor: p.panel,
+      modalColor: p.panel,
+      popoverColor: p.elevated,
+      tableColor: p.panel,
+      inputColor: mode === 'light' ? '#FFFFFF' : p.bg,
+      borderColor: p.border,
+      dividerColor: p.border,
+      textColorBase: p.text,
+      textColor1: p.text,
+      textColor2: p.text2,
+      textColor3: p.muted,
+      textColorDisabled: mix(p.text, p.bg, 0.6),
+      placeholderColor: p.muted,
+      borderRadius: '9px',
+      borderRadiusSmall: '7px',
       fontFamily: '"Inter", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif',
       fontSize: '13px',
-      successColor: surface.ok,
-      warningColor: surface.warn,
-      errorColor: surface.danger
+      successColor: p.ok,
+      warningColor: p.warn,
+      errorColor: p.danger
     },
-    Card: {
-      color: surface.panel,
-      borderColor: surface.border,
-      borderRadius: '12px'
-    },
-    Button: { borderRadiusMedium: '8px' },
-    Input: { color: surface.base, colorFocus: surface.base },
-    Modal: { color: surface.elevated }
+    Card: { color: p.panel, borderColor: p.border, borderRadius: '14px' },
+    Button: { borderRadiusMedium: '9px' },
+    Input: { borderRadius: '9px' },
+    Modal: { color: p.panel },
+    Message: { color: p.elevated }
   }
 }
 
-/** 主色同时写到 CSS 变量，供自定义样式（状态条、选中态）使用。 */
-export function applyCssVars(primary: string) {
-  const root = document.documentElement.style
-  root.setProperty('--nv-primary', primary)
-  root.setProperty('--nv-primary-soft', shift(primary, 0.72))
-  root.setProperty('--nv-bg', surface.base)
-  root.setProperty('--nv-panel', surface.panel)
-  root.setProperty('--nv-elevated', surface.elevated)
-  root.setProperty('--nv-border', surface.border)
-  root.setProperty('--nv-text', surface.text)
-  root.setProperty('--nv-muted', surface.muted)
-  root.setProperty('--nv-ok', surface.ok)
-  root.setProperty('--nv-warn', surface.warn)
-  root.setProperty('--nv-danger', surface.danger)
+export function applyCssVars(mode: Mode, primary: string) {
+  const p = palette(mode)
+  const el = document.documentElement
+  el.dataset.theme = mode
+  const v = el.style
+  v.setProperty('--nv-primary', primary)
+  v.setProperty('--nv-primary-weak', mix(primary, p.bg, 0.78))
+  v.setProperty('--nv-primary-line', mix(primary, p.bg, 0.45))
+  v.setProperty('--nv-bg', p.bg)
+  v.setProperty('--nv-panel', p.panel)
+  v.setProperty('--nv-elevated', p.elevated)
+  v.setProperty('--nv-border', p.border)
+  v.setProperty('--nv-text', p.text)
+  v.setProperty('--nv-text2', p.text2)
+  v.setProperty('--nv-muted', p.muted)
+  v.setProperty('--nv-hover', p.hover)
+  v.setProperty('--nv-ok', p.ok)
+  v.setProperty('--nv-warn', p.warn)
+  v.setProperty('--nv-danger', p.danger)
+}
+
+/**
+ * 从点击处向外扩散的主题切换。浏览器不支持 View Transition 时直接切。
+ */
+export function themeTransition(x: number, y: number, apply: () => void) {
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { ready: Promise<void> }
+  }
+  if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    apply()
+    return
+  }
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+  const transition = doc.startViewTransition(apply)
+  transition.ready
+    .then(() => {
+      document.documentElement.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        {
+          duration: 620,
+          easing: 'cubic-bezier(.22,.61,.36,1)',
+          pseudoElement: '::view-transition-new(root)'
+        }
+      )
+    })
+    .catch(() => {})
 }

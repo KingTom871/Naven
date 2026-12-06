@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
-import { api, type Data, type Family, type Slot, type Upload } from './api'
+import { api, type Data, type Family, type Prefs, type Slot, type Upload } from './api'
 import { buildPlan, type Mode } from './plan'
-import { defaultPrimary } from './theme'
 
 export type Tone = 'material' | 'blank' | 'keep'
 
@@ -14,9 +13,18 @@ export const useApp = defineStore('app', {
     expanded: new Set<string>(),
     mode: 'all' as Mode,
     filter: { q: '', tag: 'ALL', status: 'all' as 'all' | 'todo' | 'done', onlySel: false },
-    primary: (localStorage.getItem('naven.primary') || defaultPrimary) as string,
+
+    prefs: {
+      theme: 'dark',
+      layout: 'split',
+      primary: '#7C8CF8',
+      lang: 'zh'
+    } as Prefs,
+
+    drawer: false,
+    activeFamily: '' as string,
     busy: false,
-    toast: '' as string,
+    toast: '',
     toastKind: 'info' as 'info' | 'error'
   }),
 
@@ -27,10 +35,8 @@ export const useApp = defineStore('app', {
     history: (s) => s.data?.history ?? { count: 0, builds: [] },
     editStats: (s) => s.data?.editStats ?? { total: 0, zh: 0, en: 0 },
 
-    plan: (s) =>
-      buildPlan(s.data?.families ?? [], s.selected, s.overrides, s.materials, s.mode),
+    plan: (s) => buildPlan(s.data?.families ?? [], s.selected, s.overrides, s.materials, s.mode),
 
-    /** 按标签、状态、搜索词过滤后的族，附带该显示哪些槽位。 */
     visible: (s) => {
       const q = s.filter.q.trim().toLowerCase()
       const out: { fam: Family; slots: Slot[] }[] = []
@@ -58,9 +64,40 @@ export const useApp = defineStore('app', {
   },
 
   actions: {
+    async init() {
+      const res = await api.prefs()
+      this.prefs = res.prefs
+      await this.load()
+    },
+
     async load() {
       this.data = await api.data()
       this.materials = (await api.state()).uploads ?? []
+    },
+
+    async patchPrefs(patch: Partial<Prefs>) {
+      this.prefs = { ...this.prefs, ...patch }
+      try {
+        const res = await api.savePrefs(patch)
+        this.prefs = res.prefs
+      } catch {
+        // 保存失败不影响当前会话
+      }
+    },
+    setTheme(theme: 'dark' | 'light') {
+      this.patchPrefs({ theme })
+    },
+    toggleTheme() {
+      this.setTheme(this.prefs.theme === 'dark' ? 'light' : 'dark')
+    },
+    setLayout(layout: Prefs['layout']) {
+      this.patchPrefs({ layout })
+    },
+    setPrimary(color: string) {
+      this.patchPrefs({ primary: color })
+    },
+    setLang(lang: 'zh' | 'en') {
+      this.patchPrefs({ lang })
     },
 
     notify(msg: string, kind: 'info' | 'error' = 'info') {
@@ -71,9 +108,6 @@ export const useApp = defineStore('app', {
       }, 3200)
     },
 
-    isSelected(key: string) {
-      return this.selected.has(key)
-    },
     toggleSlot(key: string) {
       if (this.selected.has(key)) this.selected.delete(key)
       else this.selected.add(key)
@@ -101,11 +135,6 @@ export const useApp = defineStore('app', {
     toggleExpand(key: string) {
       if (this.expanded.has(key)) this.expanded.delete(key)
       else this.expanded.add(key)
-    },
-
-    setPrimary(color: string) {
-      this.primary = color
-      localStorage.setItem('naven.primary', color)
     },
 
     async selectLib(id: string) {

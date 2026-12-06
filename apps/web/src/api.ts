@@ -118,6 +118,13 @@ export interface Data {
   editStats: { total: number; zh: number; en: number; keys?: string[] }
 }
 
+export interface Prefs {
+  theme: 'dark' | 'light'
+  layout: 'split' | 'focus' | 'board'
+  primary: string
+  lang: 'zh' | 'en'
+}
+
 export interface Upload {
   id: string
   name: string
@@ -139,6 +146,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   data: () => request<Data>('/api/data'),
+  prefs: () => request<{ prefs: Prefs }>('/api/prefs'),
+  savePrefs: (patch: Partial<Prefs>) => request<{ prefs: Prefs }>('/api/prefs', json(patch)),
   state: () => request<{ libs: Library[]; current: string; uploads: Upload[]; blank: boolean }>('/api/state'),
 
   addLib: (path: string) =>

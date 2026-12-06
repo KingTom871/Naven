@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   NConfigProvider,
   NMessageProvider,
@@ -11,9 +11,10 @@ import {
 } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from './store'
-import { themeOverrides, applyCssVars } from './theme'
+import { applyCssVars, themeOverrides } from './theme'
 import TopBar from './components/TopBar.vue'
 import ListPane from './components/ListPane.vue'
+import BoardPane from './components/BoardPane.vue'
 import SidePanel from './components/SidePanel.vue'
 import AddLibModal from './components/AddLibModal.vue'
 import CsvModal from './components/CsvModal.vue'
@@ -22,45 +23,68 @@ import WritebackModal from './components/WritebackModal.vue'
 const app = useApp()
 const { locale } = useI18n()
 
-const overrides = computed(() => themeOverrides(app.primary))
-const nLocale = computed(() => (locale.value === 'zh' ? zhCN : enUS))
-const nDateLocale = computed(() => (locale.value === 'zh' ? dateZhCN : dateEnUS))
+const narrow = ref(false)
+const mq = window.matchMedia('(max-width: 1180px)')
+const syncNarrow = () => (narrow.value = mq.matches)
+
+const theme = computed(() => (app.prefs.theme === 'dark' ? darkTheme : null))
+const overrides = computed(() => themeOverrides(app.prefs.theme, app.prefs.primary))
+const nLocale = computed(() => (app.prefs.lang === 'zh' ? zhCN : enUS))
+const nDateLocale = computed(() => (app.prefs.lang === 'zh' ? dateZhCN : dateEnUS))
+
+const pane = computed(() => (app.prefs.layout === 'board' ? BoardPane : ListPane))
+const drawerMode = computed(() => app.prefs.layout === 'focus' || narrow.value)
 
 onMounted(async () => {
-  applyCssVars(app.primary)
+  syncNarrow()
+  mq.addEventListener('change', syncNarrow)
   try {
-    await app.load()
+    await app.init()
   } catch (e) {
     app.notify((e as Error).message, 'error')
   }
+  locale.value = app.prefs.lang
+  applyCssVars(app.prefs.theme, app.prefs.primary)
 })
 
+onUnmounted(() => mq.removeEventListener('change', syncNarrow))
+
 watch(
-  () => app.primary,
-  (v) => applyCssVars(v)
+  () => app.prefs.lang,
+  (v) => (locale.value = v)
+)
+watch(
+  () => [app.prefs.theme, app.prefs.primary] as const,
+  ([t, p]) => applyCssVars(t, p)
 )
 </script>
 
 <template>
   <n-config-provider
-    :theme="darkTheme"
+    :theme="theme"
     :theme-overrides="overrides"
     :locale="nLocale"
     :date-locale="nDateLocale"
   >
     <n-message-provider>
-      <div class="shell">
+      <div
+        class="shell"
+        :data-theme="app.prefs.theme"
+        :data-layout="app.prefs.layout"
+        :data-drawer="app.drawer && drawerMode ? 'open' : 'closed'"
+      >
         <TopBar />
         <main class="main">
-          <ListPane />
+          <component :is="pane" />
+          <div v-if="drawerMode" class="scrim" @click="app.drawer = false" />
           <SidePanel />
         </main>
         <AddLibModal />
         <CsvModal />
         <WritebackModal />
-        <div class="toast" :class="{ show: !!app.toast, error: app.toastKind === 'error' }">
-          {{ app.toast }}
-        </div>
+        <Transition name="toast">
+          <div v-if="app.toast" class="toast" :class="app.toastKind">{{ app.toast }}</div>
+        </Transition>
       </div>
     </n-message-provider>
   </n-config-provider>

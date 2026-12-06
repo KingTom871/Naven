@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { NSelect, NButton, NColorPicker, NTooltip, useMessage } from 'naive-ui'
+import { computed, nextTick } from 'vue'
+import { NSelect, NButton, NColorPicker, NPopover } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
 import { ui } from '../ui'
-import { presets } from '../theme'
+import { presets, applyCssVars, themeTransition, type Mode } from '../theme'
 
 const app = useApp()
-const { t, locale } = useI18n()
-const message = useMessage()
+const { t } = useI18n()
 
 const libOptions = computed(() =>
-  (app.data?.libs ?? []).map((l) => ({ label: l.name, value: l.id, path: l.path }))
+  (app.data?.libs ?? []).map((l) => ({ label: l.name, value: l.id }))
 )
-
 const currentId = computed({
   get: () => app.data?.current ?? '',
   set: (v: string) => {
@@ -21,45 +19,54 @@ const currentId = computed({
   }
 })
 
+const layouts = [
+  { key: 'split', label: '分栏' },
+  { key: 'focus', label: '专注' },
+  { key: 'board', label: '网格' }
+] as const
+
+function switchLang() {
+  app.setLang(app.prefs.lang === 'zh' ? 'en' : 'zh')
+}
+
+function toggleTheme(e: MouseEvent) {
+  const next: Mode = app.prefs.theme === 'dark' ? 'light' : 'dark'
+  themeTransition(e.clientX, e.clientY, async () => {
+    app.setTheme(next)
+    await nextTick()
+    applyCssVars(next, app.prefs.primary)
+  })
+}
+
 async function removeLib() {
   if (!app.data?.lib) return
   if (!confirm(t('lib.remove') + ' ' + app.data.lib.name + '?')) return
   try {
     await app.removeLib()
-    message.success('ok')
   } catch (e) {
-    message.error((e as Error).message)
+    app.notify((e as Error).message, 'error')
   }
 }
-
-function switchLang() {
-  const next = locale.value === 'zh' ? 'en' : 'zh'
-  locale.value = next
-  localStorage.setItem('naven.lang', next)
-}
-
-const swatches = presets.map((p) => p.color)
 </script>
 
 <template>
   <header class="topbar">
     <div class="brand">
       <div class="logo">N</div>
-      <div>
+      <div class="brand-text">
         <h1>{{ t('app.name') }}</h1>
         <div class="sub">{{ t('app.sub') }}</div>
       </div>
     </div>
 
-    <div class="row" style="margin-left: 10px; gap: 6px">
+    <div class="libbar">
       <span class="muted" style="font-size: 11px">{{ t('lib.label') }}</span>
       <n-select
         v-model:value="currentId"
         :options="libOptions"
         size="small"
-        style="width: 170px"
+        style="width: 168px"
         :placeholder="t('lib.none')"
-        :consistent-menu-width="false"
       />
       <n-button size="small" @click="ui.addLib = true">{{ t('lib.add') }}</n-button>
       <n-button size="small" quaternary :disabled="!app.data?.lib" @click="removeLib">✕</n-button>
@@ -67,30 +74,49 @@ const swatches = presets.map((p) => p.color)
 
     <div class="grow" />
 
-    <div class="chips" v-if="app.totals">
-      <span class="chip">{{ t('sum.files') }} <b>{{ app.totals.files }}</b></span>
-      <span class="chip">{{ t('sum.families') }} <b>{{ app.totals.families }}</b></span>
-      <span class="chip">{{ t('filter.done') }} <b>{{ app.totals.done }}</b></span>
-      <span class="chip">ZH <b>{{ app.totals.zhRows }}</b></span>
-      <span class="chip">EN <b>{{ app.totals.enRows }}</b></span>
+    <div class="chips">
+      <span class="chip">{{ t('sum.files') }} <b>{{ app.totals?.files ?? 0 }}</b></span>
+      <span class="chip">{{ t('sum.families') }} <b>{{ app.totals?.families ?? 0 }}</b></span>
+      <span class="chip">{{ t('filter.done') }} <b>{{ app.totals?.done ?? 0 }}</b></span>
     </div>
 
-    <n-button size="small" quaternary @click="switchLang">
-      {{ locale === 'zh' ? 'EN' : '中文' }}
-    </n-button>
+    <div class="seg layouts">
+      <button
+        v-for="l in layouts"
+        :key="l.key"
+        :class="{ on: app.prefs.layout === l.key }"
+        :title="l.label"
+        @click="app.setLayout(l.key)"
+      >
+        {{ l.label }}
+      </button>
+    </div>
 
-    <n-tooltip trigger="hover">
+    <button class="icon-btn" :title="app.prefs.lang" @click="switchLang">
+      {{ app.prefs.lang === 'zh' ? 'EN' : '中' }}
+    </button>
+
+    <button class="icon-btn sun" :title="app.prefs.theme" @click="toggleTheme">
+      <span v-if="app.prefs.theme === 'dark'">☾</span>
+      <span v-else>☀</span>
+    </button>
+
+    <n-popover trigger="click" placement="bottom-end" :show-arrow="false">
       <template #trigger>
+        <button class="color-dot" :style="{ background: app.prefs.primary }" title="主色" />
+      </template>
+      <div style="padding: 2px">
         <n-color-picker
-          :value="app.primary"
+          :value="app.prefs.primary"
           :show-alpha="false"
-          :swatches="swatches"
-          size="small"
-          style="width: 62px"
+          :swatches="presets.map((p) => p.color)"
+          :modes="['hex']"
+          style="width: 232px"
           @update:value="(v: string) => app.setPrimary(v)"
         />
-      </template>
-      primary color
-    </n-tooltip>
+      </div>
+    </n-popover>
+
+    <button class="icon-btn drawer-btn" title="panel" @click="app.drawer = !app.drawer">☰</button>
   </header>
 </template>
