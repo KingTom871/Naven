@@ -4,14 +4,14 @@
 //   node scripts/build.mjs          正常构建
 //   node scripts/build.mjs --skip-web   只重编后端（前端产物已经就位时）
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const webDir = join(root, 'apps', 'web')
 const apiDir = join(root, 'apps', 'api')
-const embedDir = join(apiDir, 'internal', 'webdist', 'dist')
+const webOut = join(root, 'dist', 'web')
 const outDir = join(root, 'dist')
 const skipWeb = process.argv.includes('--skip-web')
 
@@ -57,14 +57,14 @@ if (!skipWeb) {
   console.log('\n[1/3] 跳过前端构建')
 }
 
-console.log('[2/3] 同步前端产物到 embed 目录')
-rmSync(embedDir, { recursive: true, force: true })
-mkdirSync(embedDir, { recursive: true })
+console.log('[2/3] 把前端产物放到 dist/web')
 const webDist = join(webDir, 'dist')
 if (!existsSync(join(webDist, 'index.html'))) fail('前端产物不存在，先跑一次完整构建')
-cpSync(webDist, embedDir, { recursive: true })
-writeFileSync(join(embedDir, '.gitkeep'), '')
-if (!existsSync(join(embedDir, 'index.html'))) fail('拷贝失败')
+rmSync(webOut, { recursive: true, force: true })
+mkdirSync(webOut, { recursive: true })
+cpSync(webDist, webOut, { recursive: true })
+cpSync(join(root, 'assets'), join(root, 'dist', 'assets'), { recursive: true })
+if (!existsSync(join(webOut, 'index.html'))) fail('拷贝失败')
 
 console.log('[3/3] 编译后端')
 mkdirSync(outDir, { recursive: true })
@@ -75,3 +75,5 @@ execFileSync(go, ['build', '-trimpath', '-ldflags', ldflags, '-o', exe, './cmd/n
 
 const size = (statSync(exe).size / (1024 * 1024)).toFixed(1)
 console.log(`\n✓ ${exe}  (${size} MB)`)
+console.log(`✓ ${join(root, 'dist', 'web')}  (前端目录)`)
+console.log('\n把 dist 整个目录拷走即可运行：naven.exe + web/ + assets/')

@@ -1,12 +1,12 @@
-// Package config 负责解析运行根目录、读写库登记表（work/config.json）。
+// Package config 负责路径约定、库登记与界面偏好。
 //
-// 目录约定：
+// 目录划分：
 //
-//	<root>/work/config.json      库登记 + 当前库
-//	<root>/work/app.db           SQLite（历史 / 标记 / 台词改动）
-//	<root>/work/cache/           索引缓存
-//	<root>/work/uploads/         拖进来的素材
-//	<root>/work/backups/         被替换音频的原始备份
+//	<程序目录>/web              前端静态文件（由打包脚本放好）
+//	<程序目录>/assets           随程序带的资源（blank.ogg）
+//	<程序目录>/work             数据库、缓存、上传、备份、清单
+//	<文档>/Naven/config.json    库登记
+//	<文档>/Naven/prefs.json     界面偏好（主题、布局、语言、主色）
 package config
 
 import (
@@ -18,17 +18,15 @@ import (
 	"time"
 )
 
-// CSVConf 是某一张台词表的路径与手动覆盖项（空值表示自动探测）。
 type CSVConf struct {
-	Path      string          `json:"path,omitempty"`
-	Encoding  string          `json:"encoding,omitempty"`
-	Delimiter string          `json:"delimiter,omitempty"`
-	HasHeader *bool           `json:"hasHeader,omitempty"`
-	Strategy  string          `json:"strategy,omitempty"`
-	Map       map[string]int  `json:"map,omitempty"`
+	Path      string         `json:"path,omitempty"`
+	Encoding  string         `json:"encoding,omitempty"`
+	Delimiter string         `json:"delimiter,omitempty"`
+	HasHeader *bool          `json:"hasHeader,omitempty"`
+	Strategy  string         `json:"strategy,omitempty"`
+	Map       map[string]int `json:"map,omitempty"`
 }
 
-// Library 是一个语音目录（SWAT / JUDGE / 任意含 .ogg 的文件夹）。
 type Library struct {
 	ID      string              `json:"id"`
 	Name    string              `json:"name"`
@@ -37,32 +35,46 @@ type Library struct {
 	CSV     map[string]*CSVConf `json:"csv,omitempty"`
 }
 
-// Config 是 work/config.json 的内容。
 type Config struct {
 	Current string    `json:"current"`
 	Libs    []Library `json:"libs"`
 }
 
-// Paths 汇总所有运行期路径。
+// Prefs 是用户个性化设置，跟人走而不是跟程序目录走。
+type Prefs struct {
+	Theme   string `json:"theme"`   // dark | light
+	Layout  string `json:"layout"`  // split | focus | board
+	Primary string `json:"primary"` // 主色
+	Lang    string `json:"lang"`    // zh | en
+}
+
+func DefaultPrefs() Prefs {
+	return Prefs{Theme: "dark", Layout: "split", Primary: "#7C8CF8", Lang: "zh"}
+}
+
 type Paths struct {
 	Root     string
+	Web      string
+	Assets   string
+	BlankOGG string
 	Work     string
 	Cache    string
 	Uploads  string
 	Backups  string
 	Manifests string
-	Assets   string
-	BlankOGG string
+	Config   string // 用户配置目录
 }
 
-// ResolveRoot 依次尝试 NAVEN_ROOT、可执行文件目录、当前目录。
-// 可执行文件目录优先，保证打包后的 exe 放到哪都能找到自己的数据。
+// ResolveRoot 找程序目录：优先可执行文件旁边，其次当前目录。
 func ResolveRoot() string {
 	if v := os.Getenv("NAVEN_ROOT"); v != "" {
 		return filepath.Clean(v)
 	}
 	if exe, err := os.Executable(); err == nil {
 		dir := filepath.Dir(exe)
+		if st, err := os.Stat(filepath.Join(dir, "web")); err == nil && st.IsDir() {
+			return dir
+		}
 		if st, err := os.Stat(filepath.Join(dir, "assets", "blank.ogg")); err == nil && !st.IsDir() {
 			return dir
 		}
@@ -74,34 +86,68 @@ func ResolveRoot() string {
 	return wd
 }
 
-// NewPaths 基于 root 组装路径并确保目录存在。
+// DocumentsDir 通常在 用户目录\Documents；被 OneDrive 接管时退到 OneDrive\Documents。
+func DocumentsDir() (string, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", false
+	}
+	for _, cand := range []string{
+		filepath.Join(home, "Documents"),
+		filepath.Join(os.Getenv("OneDrive"), "Documents"),
+		filepath.Join(home, "OneDrive", "Documents"),
+	} {
+		if cand == "" {
+			continue
+		}
+		if st, err := os.Stat(cand); err == nil && st.IsDir() {
+			return cand, true
+		}
+	}
+	return "", false
+}
+
 func NewPaths(root string) (Paths, error) {
 	p := Paths{
 		Root:      root,
+		Web:       filepath.Join(root, "web"),
+		Assets:    filepath.Join(root, "assets"),
+		BlankOGG:  filepath.Join(root, "assets", "blank.ogg"),
 		Work:      filepath.Join(root, "work"),
 		Cache:     filepath.Join(root, "work", "cache"),
 		Uploads:   filepath.Join(root, "work", "uploads"),
 		Backups:   filepath.Join(root, "work", "backups"),
 		Manifests: filepath.Join(root, "manifests"),
-		Assets:    filepath.Join(root, "assets"),
 	}
-	p.BlankOGG = filepath.Join(p.Assets, "blank.ogg")
 	for _, d := range []string{p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return p, err
 		}
 	}
+
+	// 配置优先放文档目录；没权限或不存在就退回程序目录，别让程序起不来
+	fallback := filepath.Join(root, "work", "config")
+	p.Config = fallback
+	if docs, ok := DocumentsDir(); ok {
+		candidate := filepath.Join(docs, "Naven")
+		if err := os.MkdirAll(candidate, 0o755); err == nil {
+			p.Config = candidate
+		}
+	}
+	if err := os.MkdirAll(p.Config, 0o755); err != nil {
+		return p, err
+	}
 	return p, nil
 }
 
-func (p Paths) ConfigFile() string { return filepath.Join(p.Work, "config.json") }
+func (p Paths) ConfigFile() string { return filepath.Join(p.Config, "config.json") }
+func (p Paths) PrefsFile() string  { return filepath.Join(p.Config, "prefs.json") }
 func (p Paths) DBFile() string     { return filepath.Join(p.Work, "app.db") }
 func (p Paths) CacheFile(libID string) string {
 	return filepath.Join(p.Cache, "index_"+libID+".json")
 }
 func (p Paths) BackupDir(libID string) string { return filepath.Join(p.Backups, libID) }
 
-// Load 读取配置；不存在时返回空配置（首次运行由界面引导添加目录）。
 func Load(p Paths) (*Config, error) {
 	raw, err := os.ReadFile(p.ConfigFile())
 	if errors.Is(err, os.ErrNotExist) {
@@ -117,20 +163,47 @@ func Load(p Paths) (*Config, error) {
 	return &c, nil
 }
 
-// Save 原子写回配置。
-func Save(p Paths, c *Config) error {
-	raw, err := json.MarshalIndent(c, "", " ")
+func Save(p Paths, c *Config) error { return writeJSON(p.ConfigFile(), c) }
+
+func LoadPrefs(p Paths) Prefs {
+	prefs := DefaultPrefs()
+	raw, err := os.ReadFile(p.PrefsFile())
+	if err != nil {
+		return prefs
+	}
+	_ = json.Unmarshal(raw, &prefs)
+	if prefs.Theme != "light" && prefs.Theme != "dark" {
+		prefs.Theme = "dark"
+	}
+	if prefs.Layout != "focus" && prefs.Layout != "board" {
+		prefs.Layout = "split"
+	}
+	if prefs.Primary == "" {
+		prefs.Primary = DefaultPrefs().Primary
+	}
+	if prefs.Lang != "zh" && prefs.Lang != "en" {
+		prefs.Lang = "zh"
+	}
+	return prefs
+}
+
+func SavePrefs(p Paths, prefs Prefs) error { return writeJSON(p.PrefsFile(), prefs) }
+
+func writeJSON(path string, v any) error {
+	raw, err := json.MarshalIndent(v, "", " ")
 	if err != nil {
 		return err
 	}
-	tmp := p.ConfigFile() + ".tmp"
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, p.ConfigFile())
+	return os.Rename(tmp, path)
 }
 
-// Find 按 id 查库；id 为空时返回当前库。
 func (c *Config) Find(id string) *Library {
 	if id == "" {
 		id = c.Current
@@ -143,7 +216,6 @@ func (c *Config) Find(id string) *Library {
 	return nil
 }
 
-// Slug 把目录名转成稳定的库 id。
 func Slug(name string) string {
 	var b strings.Builder
 	prevDash := false
@@ -166,7 +238,6 @@ func Slug(name string) string {
 	return s
 }
 
-// AddLibrary 登记一个目录；已登记过则直接返回。调用方负责 Save。
 func (c *Config) AddLibrary(path string) *Library {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -188,12 +259,8 @@ func (c *Config) AddLibrary(path string) *Library {
 		id = base + "-" + itoa(n)
 		n++
 	}
-	lib := Library{
-		ID:      id,
-		Name:    filepath.Base(abs),
-		Path:    abs,
-		AddedAt: time.Now().Format("2006-01-02 15:04:05"),
-	}
+	lib := Library{ID: id, Name: filepath.Base(abs), Path: abs,
+		AddedAt: time.Now().Format("2006-01-02 15:04:05")}
 	c.Libs = append(c.Libs, lib)
 	c.Current = lib.ID
 	return &c.Libs[len(c.Libs)-1]

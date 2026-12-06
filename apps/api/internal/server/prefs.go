@@ -1,0 +1,47 @@
+package server
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"naven/internal/config"
+)
+
+// handlePrefsGet 返回界面偏好，前端启动时用它决定主题、布局、语言。
+func (s *Server) handlePrefsGet(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	prefs := s.prefs
+	s.mu.RUnlock()
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "prefs": prefs})
+}
+
+// handlePrefsSet 保存偏好；只接受认识的字段，其它保持不变。
+func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
+	var body config.Prefs
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpError(w, http.StatusBadRequest, "请求格式不对")
+		return
+	}
+	s.mu.Lock()
+	prefs := s.prefs
+	if body.Theme == "dark" || body.Theme == "light" {
+		prefs.Theme = body.Theme
+	}
+	if body.Layout == "split" || body.Layout == "focus" || body.Layout == "board" {
+		prefs.Layout = body.Layout
+	}
+	if body.Primary != "" {
+		prefs.Primary = body.Primary
+	}
+	if body.Lang == "zh" || body.Lang == "en" {
+		prefs.Lang = body.Lang
+	}
+	s.prefs = prefs
+	err := config.SavePrefs(s.paths, prefs)
+	s.mu.Unlock()
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, "保存失败")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "prefs": prefs})
+}

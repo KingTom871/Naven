@@ -3,12 +3,11 @@ package server
 
 import (
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -17,7 +16,6 @@ import (
 	"naven/internal/audio"
 	"naven/internal/config"
 	"naven/internal/store"
-	"naven/internal/webdist"
 )
 
 // Server 持有运行期状态。索引按库缓存，避免每次请求重扫。
@@ -36,6 +34,7 @@ type Server struct {
 	store  *store.Store
 
 	uploadMu sync.Mutex
+	prefs    config.Prefs
 }
 
 // New 加载配置并准备目录。
@@ -48,13 +47,16 @@ func New(p config.Paths) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{paths: p, cfg: cfg, tables: newTableCache(), store: st}, nil
+	return &Server{paths: p, cfg: cfg, tables: newTableCache(), store: st,
+		prefs: config.LoadPrefs(p)}, nil
 }
 
 // Handler 组装全部路由。
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/prefs", s.handlePrefsGet)
+	mux.HandleFunc("POST /api/prefs", s.handlePrefsSet)
 	mux.HandleFunc("GET /api/data", s.handleData)
 	mux.HandleFunc("GET /api/state", s.handleState)
 	mux.HandleFunc("GET /audio/", s.handleAudio)
@@ -371,38 +373,27 @@ func (s *Server) handleBlank(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------- 静态资源
 
 func (s *Server) staticHandler() http.Handler {
-	sub, err := fs.Sub(webdist.Files, "dist")
-	if err != nil {
+	indexPath := filepath.Join(s.paths.Web, "index.html")
+	if _, err := os.Stat(indexPath); err != nil {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			httpError(w, http.StatusInternalServerError, "前端资源缺失")
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(strings.ReplaceAll(placeholderPage, "{{WEB}}", s.paths.Web)))
 		})
 	}
-	fileServer := http.FileServer(http.FS(sub))
-	// 没打包前端时给个提示页，免得只有一个 404
-	if _, err := fs.Stat(sub, "index.html"); err != nil {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !strings.HasPrefix(r.URL.Path, "/api/") && r.URL.Path != "/api" {
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				w.WriteHeader(http.StatusOK)
-				_, _ = w.Write([]byte(placeholderPage))
-				return
-			}
-			http.NotFound(w, r)
-		})
-	}
+
+	fsys := http.Dir(s.paths.Web)
+	fileServer := http.FileServer(fsys)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := strings.TrimPrefix(r.URL.Path, "/")
-		if p == "" {
-			p = "index.html"
+		clean := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+		if clean == "" {
+			clean = "index.html"
 		}
-		if _, err := fs.Stat(sub, p); err != nil {
-			// SPA 回退：未知路径交给 index.html
-			r = r.Clone(r.Context())
-			r.URL.Path = "/"
-			http.ServeFileFS(w, r, sub, "index.html")
+		if _, err := os.Stat(filepath.Join(s.paths.Web, filepath.FromSlash(clean))); err != nil {
+			// 前端是单页应用，未知路径回落到 index.html
+			http.ServeFile(w, r, indexPath)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
 		fileServer.ServeHTTP(w, r)
 	})
 }
@@ -420,17 +411,17 @@ func httpError(w http.ResponseWriter, code int, msg string) {
 	writeJSON(w, code, map[string]any{"ok": false, "error": msg})
 }
 
-func fileExists(p string) bool {
-	st, err := os.Stat(p)
-	return err == nil && !st.IsDir()
-}
-
 func isInside(root, target string) bool {
 	rel, err := filepath.Rel(root, target)
 	if err != nil {
 		return false
 	}
-	return !strings.HasPrefix(rel, "..") && !errors.Is(err, os.ErrInvalid)
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
 }
 
 const placeholderPage = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -441,6 +432,7 @@ code{background:#1F1830;padding:2px 6px;border-radius:5px;color:#C9B8FF}
 p{color:#928AA8}
 </style></head><body><div style="text-align:center">
 <h2>Naven 后端已启动</h2>
-<p>前端还没构建。执行 <code>node scripts/build.mjs</code>，或开发时用 <code>cd apps/web &amp;&amp; npm run dev</code>。</p>
+<p>没找到前端目录：<code>{{WEB}}</code></p>
+<p>把构建好的 <code>web/</code> 放到程序旁边，或开发时用 <code>cd apps/web &amp;&amp; npm run dev</code>。</p>
 <p>接口自检：<code>/api/health</code></p>
 </div></body></html>`
