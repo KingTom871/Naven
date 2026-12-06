@@ -27,7 +27,8 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	if body.Theme == "dark" || body.Theme == "light" {
 		prefs.Theme = body.Theme
 	}
-	if body.Layout == "split" || body.Layout == "focus" || body.Layout == "board" {
+	switch body.Layout {
+	case "compact", "standard", "roomy":
 		prefs.Layout = body.Layout
 	}
 	if body.Primary != "" {

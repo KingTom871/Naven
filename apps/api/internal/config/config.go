@@ -43,13 +43,13 @@ type Config struct {
 // Prefs 是用户个性化设置，跟人走而不是跟程序目录走。
 type Prefs struct {
 	Theme   string `json:"theme"`   // dark | light
-	Layout  string `json:"layout"`  // split | focus | board
+	Layout  string `json:"layout"`  // compact | standard | roomy
 	Primary string `json:"primary"` // 主色
 	Lang    string `json:"lang"`    // zh | en
 }
 
 func DefaultPrefs() Prefs {
-	return Prefs{Theme: "dark", Layout: "split", Primary: "#7C8CF8", Lang: "zh"}
+	return Prefs{Theme: "dark", Layout: "standard", Primary: "#7C8CF8", Lang: "zh"}
 }
 
 type Paths struct {
@@ -175,8 +175,10 @@ func LoadPrefs(p Paths) Prefs {
 	if prefs.Theme != "light" && prefs.Theme != "dark" {
 		prefs.Theme = "dark"
 	}
-	if prefs.Layout != "focus" && prefs.Layout != "board" {
-		prefs.Layout = "split"
+	switch prefs.Layout {
+	case "compact", "standard", "roomy":
+	default:
+		prefs.Layout = "standard"
 	}
 	if prefs.Primary == "" {
 		prefs.Primary = DefaultPrefs().Primary
