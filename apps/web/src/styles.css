@@ -5,6 +5,8 @@
 html, body, #app { height: 100%; margin: 0; }
 
 body {
+  /* 按钮、工具栏这些界面文字不要被拖选，内容区单独放开 */
+  user-select: none;
   background: var(--nv-bg);
   color: var(--nv-text);
   font: 13px/1.55 "Inter", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
@@ -12,11 +14,16 @@ body {
   transition: background 0.25s ease, color 0.25s ease;
 }
 
-/* 主题切换时让扩散动画盖住旧界面 */
+/* 主题切换：新旧两层叠着，只让新的一层做圆形揭示 */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-old(root) { z-index: 1; }
 ::view-transition-new(root) { z-index: 2; }
+
+/* 过渡期间关掉元素自身的颜色过渡，避免和揭示动画叠加 */
+html.vt-running *,
+html.vt-running *::before,
+html.vt-running *::after { transition: none !important; }
 
 .n-config-provider, .n-message-provider { height: 100%; }
 
@@ -27,7 +34,8 @@ body {
 }
 .grow { flex: 1; }
 .muted { color: var(--nv-muted); }
-.mono { font-family: ui-monospace, Consolas, monospace; }
+.mono { font-family: ui-monospace, Consolas, monospace; user-select: text; }
+input, textarea, .tx, .fam-preview, .csvmeta, .csvname, .hct, .hts, .dock-line { user-select: text; }
 .row { display: flex; align-items: center; gap: 8px; }
 
 /* ---------------- 顶栏 ---------------- */
@@ -223,6 +231,24 @@ body {
   font-size: 10px; padding: 1px 6px; border-radius: 999px; color: var(--nv-ok);
   background: color-mix(in srgb, var(--nv-ok) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--nv-ok) 30%, transparent);
+}
+.fam-actions { display: flex; align-items: center; gap: 5px; margin-left: 6px; flex: 0 0 auto; }
+.fam-picked { font-size: 10px; color: var(--nv-primary); white-space: nowrap; }
+.fam-act {
+  font: inherit; font-size: 10.5px; padding: 1px 8px; border-radius: 6px;
+  border: 1px solid var(--nv-border); background: transparent; color: var(--nv-muted);
+  cursor: pointer; white-space: nowrap;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+.fam-act:hover {
+  color: var(--nv-text); background: var(--nv-hover);
+  border-color: color-mix(in srgb, var(--nv-primary) 40%, var(--nv-border));
+}
+.fam-hit {
+  font-size: 10px; padding: 1px 6px; border-radius: 999px; flex: 0 0 auto;
+  color: var(--nv-primary);
+  background: color-mix(in srgb, var(--nv-primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nv-primary) 32%, transparent);
 }
 .fam-preview {
   flex: 1; min-width: 0; color: var(--nv-muted); font-size: 11.5px;

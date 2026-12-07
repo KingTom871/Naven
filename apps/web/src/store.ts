@@ -11,6 +11,7 @@ export const useApp = defineStore('app', {
     materials: [] as Upload[],
     selected: new Set<string>(),
     overrides: new Map<string, Tone>(),
+    hay: new Map<string, string>(),
     expanded: new Set<string>(),
     filter: { q: '', tag: 'ALL', hideDone: false, onlySel: false },
 
@@ -55,13 +56,7 @@ export const useApp = defineStore('app', {
         const nameHit = q !== '' && (fam.family + ' ' + fam.tag).toLowerCase().includes(q)
         let slots = fam.slots
         if (q && !nameHit) {
-          slots = slots.filter(
-            (x) =>
-              x.zh.toLowerCase().includes(q) ||
-              x.en.toLowerCase().includes(q) ||
-              x.key.toLowerCase().includes(q) ||
-              (x.ctx || '').toLowerCase().includes(q)
-          )
+          slots = slots.filter((x) => s.hay.get(x.key)?.includes(q) ?? false)
         }
         if (s.filter.hideDone) slots = slots.filter((x) => !x.mark)
         if (slots.length === 0) continue
@@ -82,6 +77,17 @@ export const useApp = defineStore('app', {
     async load() {
       this.data = await api.data()
       this.materials = (await api.state()).uploads ?? []
+      // 搜索用的合并小写串，避免每次输入都对四个字段做 toLowerCase
+      const hay = new Map<string, string>()
+      for (const fam of this.data?.families ?? []) {
+        for (const slot of fam.slots) {
+          hay.set(
+            slot.key.toLowerCase(),
+            (slot.zh + '\u0000' + slot.en + '\u0000' + slot.key + '\u0000' + (slot.ctx || '')).toLowerCase()
+          )
+        }
+      }
+      this.hay = hay
     },
 
     async patchPrefs(patch: Partial<Prefs>) {
@@ -149,6 +155,16 @@ export const useApp = defineStore('app', {
     setOverride(key: string, tone: Tone) {
       this.selected.add(key)
       this.overrides.set(key, tone)
+    },
+    // 全选当前筛选出来的列表
+    selectVisible() {
+      const tone = this.currentTone
+      for (const item of this.visible) {
+        for (const slot of item.slots) {
+          this.selected.add(slot.key)
+          this.overrides.set(slot.key, tone)
+        }
+      }
     },
     clearSelection() {
       this.selected.clear()

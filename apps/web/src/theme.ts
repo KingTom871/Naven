@@ -132,28 +132,41 @@ export function applyCssVars(mode: Mode, primary: string) {
 }
 
 /**
- * 从点击处向外扩散的主题切换。浏览器不支持 View Transition 时直接切。
+ * 从点击处向外扩散的主题切换。
+ *
+ * 用 View Transition 揭示新界面：圆外是旧界面，圆内是新界面。
+ * 过渡期间先关掉元素自身的 color/background 过渡，否则两套动画会打架。
  */
-export function themeTransition(x: number, y: number, apply: () => void) {
+export function themeTransition(x: number, y: number, apply: () => void | Promise<void>) {
   const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => { ready: Promise<void> }
+    startViewTransition?: (cb: () => void | Promise<void>) => {
+      ready: Promise<void>
+      finished: Promise<void>
+    }
   }
   if (!doc.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     apply()
     return
   }
-  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+
+  const root = document.documentElement
+  root.classList.add('vt-running')
+  const cleanup = () => root.classList.remove('vt-running')
+
   const transition = doc.startViewTransition(apply)
+  transition.finished.then(cleanup).catch(cleanup)
+
+  const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
   transition.ready
     .then(() => {
-      document.documentElement.animate(
+      root.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
         {
-          duration: 620,
+          duration: 480,
           easing: 'cubic-bezier(.22,.61,.36,1)',
           pseudoElement: '::view-transition-new(root)'
         }
       )
     })
-    .catch(() => {})
+    .catch(cleanup)
 }

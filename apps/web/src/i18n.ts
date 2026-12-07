@@ -5,11 +5,13 @@ const zh = {
 
   lib: { label: '素材库', add: '添加目录', remove: '移除', none: '还没有素材库' },
 
-  bar: { clear: '清空选择' },
+  bar: { clear: '清空选择', allVisible: '全选当前' },
 
   search: '搜索族名、文件名、台词',
 
   filter: { all: '全部', onlySel: '只看已选', hideDone: '隐藏已处理' },
+
+  fam: { selectAll: '全选', clear: '清空', selected: '已选 {n}/{total}' },
 
   layout: {
     label: '排版',
@@ -147,11 +149,13 @@ const en: typeof zh = {
 
   lib: { label: 'Library', add: 'Add folder', remove: 'Remove', none: 'No library yet' },
 
-  bar: { clear: 'Clear selection' },
+  bar: { clear: 'Clear selection', allVisible: 'Select shown' },
 
   search: 'Search family, file or line',
 
   filter: { all: 'All', onlySel: 'Selected only', hideDone: 'Hide done' },
+
+  fam: { selectAll: 'Select all', clear: 'Clear', selected: '{n}/{total} selected' },
 
   layout: {
     label: 'Layout',
