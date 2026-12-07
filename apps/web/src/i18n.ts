@@ -147,6 +147,16 @@ const zh = {
     selected: '{n} 个已选'
   },
 
+  help: {
+    title: '帮助与排查',
+    search: '查找',
+    searchPlaceholder: '输入错误码或关键词，例如 NAV-2001、权限、CSV',
+    notFound: '没找到「{q}」相关的内容',
+    missTip: '试试错误码（NAV-2001）或更短的关键词（权限 / 台词表 / pak）',
+    jumped: '已定位到 {name}',
+    count: '共 {n} 个条目'
+  },
+
   error: {
     hint: '可能原因',
     copy: '复制详情',
@@ -303,6 +313,16 @@ const en: typeof zh = {
     onlyOgg: 'Only .ogg files are accepted',
     restored: 'Restored {n} files',
     selected: '{n} selected'
+  },
+
+  help: {
+    title: 'Help',
+    search: 'Find',
+    searchPlaceholder: 'Error code or keyword, e.g. NAV-2001, permission, CSV',
+    notFound: 'Nothing found for "{q}"',
+    missTip: 'Try an error code (NAV-2001) or a shorter keyword (permission / CSV / pak)',
+    jumped: 'Jumped to {name}',
+    count: '{n} entries'
   },
 
   error: {

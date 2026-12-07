@@ -113,6 +113,10 @@ async function removeLib() {
       <span v-else>☀</span>
     </button>
 
+    <button class="icon-btn" :title="t('help.title')" @click="ui.docAnchor = ''; ui.docOpen = true">
+      ?
+    </button>
+
     <n-popover v-if="app.loaded" v-model:show="pickerOpen" trigger="click" placement="bottom-end" :show-arrow="false">
       <template #trigger>
         <button class="color-dot" :style="{ background: app.prefs.primary }" title="primary" />
