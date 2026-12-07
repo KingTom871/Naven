@@ -21,6 +21,7 @@ import AddLibModal from './components/AddLibModal.vue'
 import CsvModal from './components/CsvModal.vue'
 import WritebackModal from './components/WritebackModal.vue'
 import ErrorHost from './components/ErrorHost.vue'
+import DocsModal from './components/DocsModal.vue'
 import { reportError } from './errors'
 
 const app = useApp()
@@ -113,6 +114,7 @@ watch(
           />
         </template>
 
+        <DocsModal />
         <AddLibModal />
         <CsvModal />
         <WritebackModal />

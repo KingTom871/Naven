@@ -20,3 +20,6 @@ Thumbs.db
 # 前端构建产物（由 scripts/build.mjs 生成）
 /apps/api/internal/webdist/dist/*
 !/apps/api/internal/webdist/dist/.gitkeep
+
+# 发布产物
+/release/

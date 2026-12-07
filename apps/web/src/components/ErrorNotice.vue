@@ -3,8 +3,10 @@ import { ref } from 'vue'
 import { NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { buildReport, copyText, type ErrorInfo } from '../errors'
+import { ui } from '../ui'
 
 const props = defineProps<{ info: ErrorInfo }>()
+const info = props.info
 const { t } = useI18n()
 
 const copied = ref(false)
@@ -16,7 +18,8 @@ async function copy() {
 }
 
 function openDoc() {
-  window.open('/docs/troubleshooting.md', '_blank')
+  ui.docAnchor = info.code.toLowerCase()
+  ui.docOpen = true
 }
 </script>
 

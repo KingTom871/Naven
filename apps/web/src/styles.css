@@ -595,6 +595,11 @@ input, textarea, .tx, .fam-preview, .csvmeta, .csvname, .hct, .hts, .dock-line {
   word-break: break-all;
 }
 .errops { display: flex; align-items: center; gap: 6px; }
+.docframe {
+  width: 100%; height: min(64vh, 620px);
+  border: 1px solid var(--nv-border); border-radius: 10px;
+  background: var(--nv-bg);
+}
 .errmeta { margin-left: auto; font-size: 10px; color: var(--nv-muted); }
 
 /* ---------------- 动画 ---------------- */

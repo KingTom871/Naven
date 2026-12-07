@@ -6,5 +6,7 @@ export const ui = reactive({
   csv: false,
   csvWhich: 'zh' as 'zh' | 'en',
   writeback: false,
-  writebackWhich: 'zh' as 'zh' | 'en'
+  writebackWhich: 'zh' as 'zh' | 'en',
+  docOpen: false,
+  docAnchor: '' as string
 })
