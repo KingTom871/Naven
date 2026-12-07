@@ -3,7 +3,13 @@ import { createI18n } from 'vue-i18n'
 const zh = {
   app: { name: 'Naven', sub: 'Ready or Not Mod制作器' },
 
-  lib: { label: '素材库', add: '添加目录', remove: '移除', none: '还没有素材库' },
+  lib: {
+    label: '素材库',
+    add: '添加目录',
+    remove: '移除',
+    none: '还没有素材库',
+    removeBody: '只从列表里取消登记，不会删除任何文件，历史记录会保留。'
+  },
 
   bar: { clear: '清空选择', allVisible: '全选当前' },
 
@@ -147,7 +153,13 @@ const zh = {
 const en: typeof zh = {
   app: { name: 'Naven', sub: 'Mod Maker for Ready or Not' },
 
-  lib: { label: 'Library', add: 'Add folder', remove: 'Remove', none: 'No library yet' },
+  lib: {
+    label: 'Library',
+    add: 'Add folder',
+    remove: 'Remove',
+    none: 'No library yet',
+    removeBody: 'Only unregisters it — no files are deleted and history stays.'
+  },
 
   bar: { clear: 'Clear selection', allVisible: 'Select shown' },
 

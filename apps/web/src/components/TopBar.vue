@@ -3,11 +3,13 @@ import { computed, nextTick, ref } from 'vue'
 import { NSelect, NButton, NColorPicker, NPopover } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
+import { useConfirm } from '../useConfirm'
 import { ui } from '../ui'
 import { presets, applyCssVars, themeTransition, type Mode } from '../theme'
 
 const app = useApp()
 const { t } = useI18n()
+const confirmDialog = useConfirm()
 
 const libOptions = computed(() =>
   (app.data?.libs ?? []).map((l) => ({ label: l.name, value: l.id }))
@@ -42,8 +44,15 @@ function toggleTheme(e: MouseEvent) {
 }
 
 async function removeLib() {
-  if (!app.data?.lib) return
-  if (!confirm(t('lib.remove') + ' ' + app.data.lib.name + '?')) return
+  const lib = app.data?.lib
+  if (!lib) return
+  const ok = await confirmDialog({
+    title: `${t('lib.remove')} ${lib.name}`,
+    content: t('lib.removeBody'),
+    positive: t('lib.remove'),
+    negative: t('common.cancel')
+  })
+  if (!ok) return
   try {
     await app.removeLib()
   } catch (e) {

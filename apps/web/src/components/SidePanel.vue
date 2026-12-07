@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
+import { useConfirm } from '../useConfirm'
 import { ui } from '../ui'
 import type { Anomaly, CsvProfile, Upload } from '../api'
 import type { Mode } from '../plan'
@@ -18,6 +19,7 @@ const props = withDefaults(
 
 const app = useApp()
 const { t, te } = useI18n()
+const confirmDialog = useConfirm()
 
 const has = (k: string) => props.parts.includes(k)
 
@@ -87,7 +89,14 @@ const result = ref('')
 async function runBuild() {
   if (!plan.value.total) return
   const n = plan.value.entries.filter((e) => e.action !== 'keep').length
-  if (!confirm(t('build.confirmTitle') + '\n\n' + t('build.confirmBody', { n }))) return
+  const ok = await confirmDialog({
+    title: t('build.confirmTitle'),
+    content: t('build.confirmBody', { n }),
+    positive: t('build.action'),
+    negative: t('common.cancel'),
+    danger: true
+  })
+  if (!ok) return
   busy.value = true
   result.value = ''
   try {
@@ -107,7 +116,14 @@ async function runBuild() {
 
 /* 历史 */
 async function revert(id: number, restore: boolean) {
-  if (!confirm(restore ? t('hist.confirmRevert') : t('hist.confirmRemove'))) return
+  const ok = await confirmDialog({
+    title: restore ? t('hist.revert') : t('hist.remove'),
+    content: restore ? t('hist.confirmRevert') : t('hist.confirmRemove'),
+    positive: restore ? t('hist.revert') : t('common.ok'),
+    negative: t('common.cancel'),
+    danger: !restore
+  })
+  if (!ok) return
   try {
     const res = await app.revertBuild(id, restore)
     if (restore) app.notify(t('notify.restored', { n: res.restored }))

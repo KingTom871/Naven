@@ -4,10 +4,12 @@ import { NModal, NButton, NSpin } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import { api, type WritebackResult } from '../api'
 import { useApp } from '../store'
+import { useConfirm } from '../useConfirm'
 import { ui } from '../ui'
 
 const app = useApp()
 const { t } = useI18n()
+const confirmDialog = useConfirm()
 
 const plan = ref<WritebackResult | null>(null)
 const backups = ref<string[]>([])
@@ -57,7 +59,14 @@ async function write() {
 }
 
 async function restore(name: string) {
-  if (!confirm(t('wb.confirmRestore', { name }))) return
+  const ok = await confirmDialog({
+    title: t('wb.restore'),
+    content: t('wb.confirmRestore', { name }),
+    positive: t('wb.restore'),
+    negative: t('common.cancel'),
+    danger: true
+  })
+  if (!ok) return
   busy.value = true
   try {
     await api.restoreCsv(ui.writebackWhich, name)

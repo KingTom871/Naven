@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   NConfigProvider,
+  NDialogProvider,
   NMessageProvider,
   darkTheme,
   zhCN,
@@ -73,6 +74,7 @@ watch(
     :date-locale="nDateLocale"
   >
     <n-message-provider>
+      <n-dialog-provider>
       <div
         class="shell"
         :data-theme="app.prefs.theme"
@@ -113,6 +115,7 @@ watch(
           <div v-if="app.toast" class="toast" :class="app.toastKind">{{ app.toast }}</div>
         </Transition>
       </div>
+      </n-dialog-provider>
     </n-message-provider>
   </n-config-provider>
 </template>
