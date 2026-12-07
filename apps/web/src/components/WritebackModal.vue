@@ -6,6 +6,7 @@ import { api, type WritebackResult } from '../api'
 import { useApp } from '../store'
 import { useConfirm } from '../useConfirm'
 import { ui } from '../ui'
+import { reportError } from '../errors'
 
 const app = useApp()
 const { t } = useI18n()
@@ -36,7 +37,7 @@ async function preview() {
   try {
     plan.value = await api.writeback(ui.writebackWhich, true)
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
     ui.writeback = false
   } finally {
     busy.value = false
@@ -52,7 +53,7 @@ async function write() {
     backups.value = (await api.backups()).items
     app.notify(t('wb.done', { n: res.written ?? 0, backup: res.backup ?? '' }))
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   } finally {
     busy.value = false
   }
@@ -74,7 +75,7 @@ async function restore(name: string) {
     await preview()
     app.notify('restored')
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   } finally {
     busy.value = false
   }

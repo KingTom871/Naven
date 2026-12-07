@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"naven/internal/apperr"
 	"naven/internal/config"
 )
 
@@ -19,7 +20,7 @@ func (s *Server) handlePrefsGet(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	var body config.Prefs
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httpError(w, http.StatusBadRequest, "请求格式不对")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "请求格式不对"))
 		return
 	}
 	s.mu.Lock()
@@ -55,7 +56,7 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.PrefsWrite, "保存失败").WithHint("检查配置目录是否可写").WithTech(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "prefs": prefs})

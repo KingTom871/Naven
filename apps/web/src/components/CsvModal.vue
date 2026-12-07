@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { api } from '../api'
 import { useApp } from '../store'
 import { ui } from '../ui'
+import { reportError } from '../errors'
 
 const app = useApp()
 const { t } = useI18n()
@@ -85,7 +86,7 @@ async function apply(reset = false) {
     await app.load()
     if (!reset) ui.csv = false
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   } finally {
     busy.value = false
   }

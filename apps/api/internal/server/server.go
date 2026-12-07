@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"naven/internal/apperr"
 	"naven/internal/audio"
 	"naven/internal/config"
 	"naven/internal/store"
@@ -54,6 +55,8 @@ func New(p config.Paths) (*Server, error) {
 // Handler 组装全部路由。
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.Handle("GET /docs/", http.StripPrefix("/docs/",
+		http.FileServer(http.Dir(filepath.Join(s.paths.Root, "docs")))))
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("GET /api/prefs", s.handlePrefsGet)
 	mux.HandleFunc("POST /api/prefs", s.handlePrefsSet)
@@ -82,7 +85,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/csv/set", s.handleCsvSet)
 	mux.HandleFunc("GET /api/backups", s.handleBackups)
 	mux.Handle("/", s.staticHandler())
-	return mux
+	return withLogging(mux)
 }
 
 // ---------------------------------------------------------------- 基础接口
@@ -323,23 +326,23 @@ func (s *Server) handleAudio(w http.ResponseWriter, r *http.Request) {
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库，或点「添加目录」"))
 		return
 	}
 	full := filepath.Join(lib.Path, key+".ogg")
 	if !isInside(lib.Path, full) {
-		httpError(w, http.StatusForbidden, "非法路径")
+		fail(w, http.StatusForbidden, apperr.New(apperr.BadPath, "非法路径"))
 		return
 	}
 	f, err := os.Open(full)
 	if err != nil {
-		httpError(w, http.StatusNotFound, "文件不存在")
+		fail(w, http.StatusNotFound, apperr.New(apperr.FileMissing, "文件不存在"))
 		return
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "读取状态失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.AudioRead, "读取状态失败"))
 		return
 	}
 	w.Header().Set("Content-Type", "audio/ogg")
@@ -352,13 +355,13 @@ func (s *Server) handleAudio(w http.ResponseWriter, r *http.Request) {
 func serveFile(w http.ResponseWriter, r *http.Request, path string) {
 	f, err := os.Open(path)
 	if err != nil {
-		httpError(w, http.StatusNotFound, "文件不存在")
+		fail(w, http.StatusNotFound, apperr.New(apperr.FileMissing, "文件不存在"))
 		return
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "读取失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.AudioRead, "读取失败"))
 		return
 	}
 	w.Header().Set("Content-Type", "audio/ogg")
@@ -391,7 +394,7 @@ func (s *Server) staticHandler() http.Handler {
 		}
 		if _, err := os.Stat(filepath.Join(s.paths.Web, filepath.FromSlash(clean))); err != nil {
 			// 前端是单页应用，未知路径回落到 index.html
-			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Cache-Control", "no-store, must-revalidate")
 			http.ServeFile(w, r, indexPath)
 			return
 		}
@@ -399,8 +402,8 @@ func (s *Server) staticHandler() http.Handler {
 			// 文件名带哈希，可以长期缓存
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
-			// index.html 必须每次校验，否则改了前端用户看不到
-			w.Header().Set("Cache-Control", "no-cache")
+			// index.html 一律不缓存，否则改了前端用户看到的还是旧页面
+			w.Header().Set("Cache-Control", "no-store, must-revalidate")
 		}
 		fileServer.ServeHTTP(w, r)
 	})
@@ -443,8 +446,46 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func httpError(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]any{"ok": false, "error": msg})
+// fail 输出一条带错误码的失败响应，并把它记进响应头供日志中间件读取。
+func fail(w http.ResponseWriter, status int, d apperr.Detail) {
+	if d.Code != "" {
+		w.Header().Set("X-Naven-Code", string(d.Code))
+	}
+	writeJSON(w, status, d.JSON())
+}
+
+// httpError 用于没有具体错误码的兜底情况。
+func httpError(w http.ResponseWriter, status int, msg string) {
+	fail(w, status, apperr.New(apperr.Internal, msg))
+}
+
+// statusRecorder 记录状态码，方便中间件统一打日志。
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(code int) {
+	r.status = code
+	r.ResponseWriter.WriteHeader(code)
+}
+
+// withLogging 只记失败请求，正常请求不刷屏。
+func withLogging(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		start := time.Now()
+		next.ServeHTTP(rec, r)
+		if rec.status < 400 {
+			return
+		}
+		code := rec.Header().Get("X-Naven-Code")
+		if code == "" {
+			code = string(apperr.Internal)
+		}
+		log.Printf("%s %s %d [%s] %dms", r.Method, r.URL.Path, rec.status, code,
+			time.Since(start).Milliseconds())
+	})
 }
 
 func isInside(root, target string) bool {

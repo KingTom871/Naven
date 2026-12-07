@@ -7,6 +7,7 @@ import { useConfirm } from '../useConfirm'
 import { ui } from '../ui'
 import type { Anomaly, CsvProfile, Upload } from '../api'
 import type { Mode } from '../plan'
+import { reportError } from '../errors'
 
 const props = withDefaults(
   defineProps<{
@@ -108,7 +109,7 @@ async function runBuild() {
       app.notify(t('build.ok', { n: res.replaced }))
     }
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   } finally {
     busy.value = false
   }
@@ -128,7 +129,7 @@ async function revert(id: number, restore: boolean) {
     const res = await app.revertBuild(id, restore)
     if (restore) app.notify(t('notify.restored', { n: res.restored }))
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   }
 }
 

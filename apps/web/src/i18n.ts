@@ -147,6 +147,13 @@ const zh = {
     selected: '{n} 个已选'
   },
 
+  error: {
+    hint: '可能原因',
+    copy: '复制详情',
+    copied: '已复制',
+    doc: '排查文档'
+  },
+
   common: { cancel: '取消', ok: '确定', close: '关闭', apply: '应用', none: '—' }
 }
 
@@ -295,6 +302,13 @@ const en: typeof zh = {
     onlyOgg: 'Only .ogg files are accepted',
     restored: 'Restored {n} files',
     selected: '{n} selected'
+  },
+
+  error: {
+    hint: 'Likely cause',
+    copy: 'Copy details',
+    copied: 'Copied',
+    doc: 'Troubleshooting'
   },
 
   common: { cancel: 'Cancel', ok: 'OK', close: 'Close', apply: 'Apply', none: '—' }

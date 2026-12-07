@@ -4,6 +4,7 @@ import {
   NConfigProvider,
   NDialogProvider,
   NMessageProvider,
+  NNotificationProvider,
   darkTheme,
   zhCN,
   enUS,
@@ -19,6 +20,8 @@ import SidePanel from './components/SidePanel.vue'
 import AddLibModal from './components/AddLibModal.vue'
 import CsvModal from './components/CsvModal.vue'
 import WritebackModal from './components/WritebackModal.vue'
+import ErrorHost from './components/ErrorHost.vue'
+import { reportError } from './errors'
 
 const app = useApp()
 const { locale } = useI18n()
@@ -48,7 +51,7 @@ onMounted(async () => {
   try {
     await app.init()
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   }
   locale.value = app.prefs.lang
   applyCssVars(app.prefs.theme, app.prefs.primary)
@@ -75,6 +78,8 @@ watch(
   >
     <n-message-provider>
       <n-dialog-provider>
+        <n-notification-provider placement="bottom-right" :max="4">
+          <ErrorHost />
       <div
         class="shell"
         :data-theme="app.prefs.theme"
@@ -115,6 +120,7 @@ watch(
           <div v-if="app.toast" class="toast" :class="app.toastKind">{{ app.toast }}</div>
         </Transition>
       </div>
+        </n-notification-provider>
       </n-dialog-provider>
     </n-message-provider>
   </n-config-provider>

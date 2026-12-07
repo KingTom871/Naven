@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { api, type Data, type Family, type Prefs, type Slot, type Upload } from './api'
 import { buildPlan, modeOf, MODE_TONE, type Mode, type Tone } from './plan'
 import { i18n } from './i18n'
+import { reportError } from './errors'
 
 export type { Tone }
 
@@ -205,7 +206,7 @@ export const useApp = defineStore('app', {
           const res = await api.upload(f)
           this.materials = res.items
         } catch (e) {
-          this.notify((e as Error).message, 'error')
+          reportError(e)
         }
       }
     },

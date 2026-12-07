@@ -135,16 +135,49 @@ export interface Upload {
   order: number
 }
 
+/** 后端返回的失败，带错误码与排查建议。 */
+export class ApiError extends Error {
+  code?: string
+  hint?: string
+  technical?: string
+  status?: number
+  url?: string
+
+  constructor(message: string, extra: Partial<ApiError> = {}) {
+    super(message)
+    this.name = 'ApiError'
+    Object.assign(this, extra)
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init)
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (e) {
+    throw new ApiError('无法连接本地服务', {
+      code: 'NAV-0001',
+      url,
+      technical: String(e),
+      hint: '确认程序窗口还开着，或者重启 naven.exe'
+    })
+  }
+
   const body = await res.json().catch(() => ({}))
   if (!res.ok || body.ok === false) {
-    throw new Error(body.error || `HTTP ${res.status}`)
+    throw new ApiError(body.error || `HTTP ${res.status}`, {
+      code: body.code,
+      hint: body.hint,
+      technical: body.technical,
+      status: res.status,
+      url
+    })
   }
   return body as T
 }
 
 export const api = {
+  health: () => request<{ version: string; root: string }>('/api/health'),
   data: () => request<Data>('/api/data'),
   prefs: () => request<{ prefs: Prefs }>('/api/prefs'),
   savePrefs: (patch: Partial<Prefs>) => request<{ prefs: Prefs }>('/api/prefs', json(patch)),

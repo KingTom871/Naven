@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"naven/internal/apperr"
 	"naven/internal/audio"
 	"naven/internal/safefile"
 )
@@ -134,22 +135,22 @@ func sanitizeName(name string) string {
 func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	name := sanitizeName(r.Header.Get("X-Filename"))
 	if !strings.EqualFold(filepath.Ext(name), ".ogg") {
-		httpError(w, http.StatusUnsupportedMediaType, "只接受 .ogg 文件")
+		fail(w, http.StatusUnsupportedMediaType, apperr.New(apperr.UploadType, "只接受 .ogg 文件").WithHint("Naven 只吃 Ogg Vorbis，其它格式先用工具转码"))
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<20))
 	if err != nil || len(body) < 4 {
-		httpError(w, http.StatusBadRequest, "读取上传内容失败")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.UploadRead, "读取上传内容失败"))
 		return
 	}
 	if string(body[:4]) != "OggS" {
-		httpError(w, http.StatusUnsupportedMediaType, "文件头不是 OggS，可能只是改了后缀")
+		fail(w, http.StatusUnsupportedMediaType, apperr.New(apperr.UploadNotOgg, "文件头不是 OggS，可能只是改了后缀").WithHint("把文件转成真正的 Ogg Vorbis，改名骗不过去"))
 		return
 	}
 
 	id := newID()
 	if err := os.WriteFile(filepath.Join(s.paths.Uploads, id+"__"+name), body, 0o644); err != nil {
-		httpError(w, http.StatusInternalServerError, "保存失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.UploadSave, "保存失败").WithHint("检查 work\\uploads 是否有写权限").WithTech(err.Error()))
 		return
 	}
 	s.uploadMu.Lock()
@@ -213,7 +214,7 @@ func (s *Server) handleMaterial(w http.ResponseWriter, r *http.Request) {
 	}
 	p, ok := s.uploadPath(id)
 	if !ok {
-		httpError(w, http.StatusNotFound, "素材不存在")
+		fail(w, http.StatusNotFound, apperr.New(apperr.MaterialGone, "素材不存在").WithHint("素材可能已被删除，重新拖入即可"))
 		return
 	}
 	serveFile(w, r, p)

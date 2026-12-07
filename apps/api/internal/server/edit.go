@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"naven/internal/apperr"
 	"naven/internal/config"
 	"naven/internal/dialogue"
 	"naven/internal/safefile"
@@ -23,18 +24,18 @@ type editRequest struct {
 func (s *Server) handleEditSet(w http.ResponseWriter, r *http.Request) {
 	var req editRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpError(w, http.StatusBadRequest, "请求格式不对")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "请求格式不对"))
 		return
 	}
 	if req.Key == "" || (req.Field != "zh" && req.Field != "en") {
-		httpError(w, http.StatusBadRequest, "需要 key 和 field(zh|en)")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "需要 key 和 field(zh|en)"))
 		return
 	}
 	s.mu.RLock()
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 
@@ -46,7 +47,7 @@ func (s *Server) handleEditSet(w http.ResponseWriter, r *http.Request) {
 	if req.Text == orig {
 		_ = s.store.DelEdit(lib.ID, req.Key, req.Field)
 	} else if err := s.store.SetEdit(lib.ID, req.Key, req.Field, req.Text); err != nil {
-		httpError(w, http.StatusInternalServerError, "保存失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.EditSave, "保存失败").WithTech(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -56,14 +57,14 @@ func (s *Server) handleEditSet(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleEditRevert(w http.ResponseWriter, r *http.Request) {
 	var req editRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Key == "" {
-		httpError(w, http.StatusBadRequest, "缺少 key")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "缺少 key"))
 		return
 	}
 	s.mu.RLock()
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 	field := ""
@@ -71,7 +72,7 @@ func (s *Server) handleEditRevert(w http.ResponseWriter, r *http.Request) {
 		field = req.Field
 	}
 	if err := s.store.DelEdit(lib.ID, req.Key, field); err != nil {
-		httpError(w, http.StatusInternalServerError, "撤销失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.EditRevert, "撤销失败").WithTech(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -82,11 +83,11 @@ func (s *Server) handleEditClear(w http.ResponseWriter, r *http.Request) {
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 	if err := s.store.ClearEdits(lib.ID); err != nil {
-		httpError(w, http.StatusInternalServerError, "清空失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.EditClear, "清空失败").WithTech(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -131,30 +132,30 @@ func (s *Server) pendingChanges(lib *config.Library, which string) (map[string]s
 func (s *Server) handleWriteback(w http.ResponseWriter, r *http.Request) {
 	var req writebackRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || (req.Which != "zh" && req.Which != "en") {
-		httpError(w, http.StatusBadRequest, "which 只能是 zh 或 en")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "which 只能是 zh 或 en"))
 		return
 	}
 	s.mu.RLock()
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 
 	changes, t := s.pendingChanges(lib, req.Which)
 	if len(changes) == 0 {
-		httpError(w, http.StatusBadRequest, "没有需要写回的改动")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.CsvNoChanges, "没有需要写回的改动").WithHint("先在列表里改几条台词，改动会显示在台词表卡片下方"))
 		return
 	}
 	if !t.Profile.OK {
-		httpError(w, http.StatusBadRequest, "台词表读不了："+t.Profile.Error)
+		fail(w, http.StatusBadRequest, apperr.New(apperr.CsvUnreadable, "台词表读不了").WithHint("点台词表卡片的「调整」，换一种编码或读法试试").WithTech(t.Profile.Error))
 		return
 	}
 
 	plan, err := dialogue.PlanWrite(t.Profile.Path, t, changes)
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "计算写回失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.CsvPlanFail, "计算写回失败").WithHint("文件可能在别处被改过，刷新后重试").WithTech(err.Error()))
 		return
 	}
 
@@ -176,11 +177,11 @@ func (s *Server) handleWriteback(w http.ResponseWriter, r *http.Request) {
 
 	bak, err := safefile.Backup(t.Profile.Path, filepath.Join(s.paths.BackupDir(lib.ID), "csv"))
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "备份失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.CsvBackupFail, "备份失败").WithHint("检查 work\\backups 是否可写").WithTech(err.Error()))
 		return
 	}
 	if err := safefile.WriteAtomic(t.Profile.Path, plan.NewBytes); err != nil {
-		httpError(w, http.StatusInternalServerError, "写入失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.CsvWriteFail, "写入失败").WithHint("台词表可能被其它程序占用（比如 Excel），关掉再试").WithTech(err.Error()))
 		return
 	}
 	for key := range changes {
@@ -199,25 +200,25 @@ func (s *Server) handleCsvRestore(w http.ResponseWriter, r *http.Request) {
 		Backup string `json:"backup"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Backup == "" {
-		httpError(w, http.StatusBadRequest, "缺少备份文件名")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "缺少备份文件名"))
 		return
 	}
 	s.mu.RLock()
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 	name := filepath.Base(req.Backup)
 	bak := filepath.Join(s.paths.BackupDir(lib.ID), "csv", name)
 	if _, err := os.Stat(bak); err != nil {
-		httpError(w, http.StatusNotFound, "备份不存在")
+		fail(w, http.StatusNotFound, apperr.New(apperr.CsvNoBackup, "备份不存在").WithHint("备份可能被手动删掉了"))
 		return
 	}
 	t := s.loadTable(lib, req.Which)
 	if err := safefile.Copy(bak, t.Profile.Path); err != nil {
-		httpError(w, http.StatusInternalServerError, "恢复失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.CsvRestoreFail, "恢复失败").WithHint("目标文件可能被占用，关掉占用它的程序").WithTech(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "restored": name})
@@ -258,7 +259,7 @@ func (s *Server) handleCsvSet(w http.ResponseWriter, r *http.Request) {
 		Map       map[string]int `json:"map"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || (body.Which != "zh" && body.Which != "en") {
-		httpError(w, http.StatusBadRequest, "which 只能是 zh 或 en")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "which 只能是 zh 或 en"))
 		return
 	}
 	if body.Path != "" {
@@ -267,7 +268,7 @@ func (s *Server) handleCsvSet(w http.ResponseWriter, r *http.Request) {
 			p = filepath.Join(s.paths.Root, p)
 		}
 		if st, err := os.Stat(p); err != nil || st.IsDir() {
-			httpError(w, http.StatusBadRequest, "文件不存在")
+			fail(w, http.StatusBadRequest, apperr.New(apperr.FileMissing, "文件不存在"))
 			return
 		}
 		body.Path = p
@@ -277,7 +278,7 @@ func (s *Server) handleCsvSet(w http.ResponseWriter, r *http.Request) {
 	lib := s.cfg.Find("")
 	if lib == nil {
 		s.mu.Unlock()
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 	if lib.CSV == nil {
@@ -319,7 +320,7 @@ func (s *Server) handleCsvSet(w http.ResponseWriter, r *http.Request) {
 	err := s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.ConfigWrite, "保存配置失败").WithHint("检查配置目录是否可写").WithTech(err.Error()))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})

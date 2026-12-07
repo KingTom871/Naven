@@ -4,6 +4,7 @@ import { NCheckbox, NButton } from 'naive-ui'
 import { useI18n } from 'vue-i18n'
 import type { Slot } from '../api'
 import { useApp } from '../store'
+import { reportError } from '../errors'
 
 const props = withDefaults(defineProps<{ slot: Slot; ctxVaries?: boolean }>(), {
   ctxVaries: false
@@ -51,7 +52,7 @@ async function commit() {
   try {
     await app.saveEdit(props.slot.key, field, value)
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   }
 }
 

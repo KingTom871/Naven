@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"naven/internal/apperr"
 	"naven/internal/config"
 )
 
@@ -54,7 +55,7 @@ func (s *Server) handleFSList(w http.ResponseWriter, r *http.Request) {
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		httpError(w, http.StatusBadRequest, "读不了这个目录")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.DirUnreadable, "读不了这个目录").WithHint("确认目录没被删除或改名，也没有被其它程序占用"))
 		return
 	}
 	type dirItem struct {
@@ -102,13 +103,13 @@ func (s *Server) handleLibAdd(w http.ResponseWriter, r *http.Request) {
 		Path string `json:"path"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Path) == "" {
-		httpError(w, http.StatusBadRequest, "请填写目录路径")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "请填写目录路径").WithHint("把完整路径粘到输入框，例如 D:\\Audio\\SWAT"))
 		return
 	}
 	dir := filepath.Clean(body.Path)
 	st, err := os.Stat(dir)
 	if err != nil || !st.IsDir() {
-		httpError(w, http.StatusBadRequest, "目录不存在")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.LibPathBad, "目录不存在").WithHint("路径可能被移动或删除，可以用下面的程序目录或盘符重新找"))
 		return
 	}
 	entries, _ := os.ReadDir(dir)
@@ -119,7 +120,7 @@ func (s *Server) handleLibAdd(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if count == 0 {
-		httpError(w, http.StatusBadRequest, "这个目录里没有 .ogg 文件")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.LibNoOgg, "这个目录里没有 .ogg 文件").WithHint("选中直接包含 .ogg 的那一层目录，而不是它的上级"))
 		return
 	}
 
@@ -128,7 +129,7 @@ func (s *Server) handleLibAdd(w http.ResponseWriter, r *http.Request) {
 	err = s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.ConfigWrite, "保存配置失败").WithHint("多为配置目录没有写权限，检查杀毒软件的“受控文件夹访问”，或把程序放到可写目录").WithTech(err.Error()))
 		return
 	}
 	s.InvalidateIndex()
@@ -141,20 +142,20 @@ func (s *Server) handleLibSelect(w http.ResponseWriter, r *http.Request) {
 		ID string `json:"id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httpError(w, http.StatusBadRequest, "缺少 id")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "缺少 id"))
 		return
 	}
 	s.mu.Lock()
 	if s.cfg.Find(body.ID) == nil {
 		s.mu.Unlock()
-		httpError(w, http.StatusNotFound, "没有这个素材库")
+		fail(w, http.StatusNotFound, apperr.New(apperr.LibMissing, "没有这个素材库").WithHint("列表可能已被清空，刷新页面后重新添加目录"))
 		return
 	}
 	s.cfg.Current = body.ID
 	err := s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.ConfigWrite, "保存配置失败").WithHint("多为配置目录没有写权限，检查杀毒软件的“受控文件夹访问”，或把程序放到可写目录").WithTech(err.Error()))
 		return
 	}
 	s.InvalidateIndex()
@@ -167,14 +168,14 @@ func (s *Server) handleLibRemove(w http.ResponseWriter, r *http.Request) {
 		Purge bool   `json:"purge"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.ID == "" {
-		httpError(w, http.StatusBadRequest, "缺少 id")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "缺少 id"))
 		return
 	}
 	s.mu.Lock()
 	lib := s.cfg.Find(body.ID)
 	if lib == nil {
 		s.mu.Unlock()
-		httpError(w, http.StatusNotFound, "没有这个素材库")
+		fail(w, http.StatusNotFound, apperr.New(apperr.LibMissing, "没有这个素材库").WithHint("列表可能已被清空，刷新页面后重新添加目录"))
 		return
 	}
 	var keep []config.Library
@@ -193,7 +194,7 @@ func (s *Server) handleLibRemove(w http.ResponseWriter, r *http.Request) {
 	err := s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.ConfigWrite, "保存配置失败").WithHint("多为配置目录没有写权限，检查杀毒软件的“受控文件夹访问”，或把程序放到可写目录").WithTech(err.Error()))
 		return
 	}
 

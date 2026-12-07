@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"naven/internal/apperr"
 	"naven/internal/safefile"
 	"naven/internal/store"
 )
@@ -30,15 +31,15 @@ type buildRequest struct {
 func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 	var req buildRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpError(w, http.StatusBadRequest, "请求格式不对")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "请求格式不对"))
 		return
 	}
 	if !req.Confirm {
-		httpError(w, http.StatusPreconditionRequired, "会覆盖源文件，需要确认")
+		fail(w, http.StatusPreconditionRequired, apperr.New(apperr.NeedConfirm, "会覆盖源文件，需要确认"))
 		return
 	}
 	if len(req.Entries) == 0 {
-		httpError(w, http.StatusBadRequest, "没有选中任何文件")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.NothingToDo, "没有选中任何文件"))
 		return
 	}
 
@@ -46,7 +47,7 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 
@@ -69,7 +70,7 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 		}
 		src := filepath.Join(lib.Path, key+".ogg")
 		if _, err := os.Stat(src); err != nil {
-			httpError(w, http.StatusBadRequest, "源文件不存在："+key+".ogg")
+			fail(w, http.StatusBadRequest, apperr.New(apperr.FileMissing, "源文件不存在").WithHint("文件可能被移动或删除，刷新列表后重试").WithTech("key + \".ogg\""))
 			return
 		}
 		if e.Action == "keep" {
@@ -84,7 +85,7 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 		case "material":
 			p, ok := s.uploadPath(e.Material)
 			if !ok {
-				httpError(w, http.StatusBadRequest, "素材已不在："+e.Material)
+				fail(w, http.StatusBadRequest, apperr.New(apperr.MaterialGone, "素材已不在").WithHint("素材被删掉了，重新拖入").WithTech(e.Material))
 				return
 			}
 			payload = p
@@ -93,13 +94,13 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 			counts["material"]++
 		case "blank":
 			if _, err := os.Stat(blank); err != nil {
-				httpError(w, http.StatusBadRequest, "缺少 assets/blank.ogg")
+				fail(w, http.StatusBadRequest, apperr.New(apperr.BlankMissing, "缺少 assets/blank.ogg").WithHint("程序目录下的 assets 文件夹被删了，重新解压一份"))
 				return
 			}
 			payload = blank
 			counts["blank"]++
 		default:
-			httpError(w, http.StatusBadRequest, "未知动作："+e.Action)
+			fail(w, http.StatusBadRequest, apperr.New(apperr.BadAction, "未知动作："+e.Action))
 			return
 		}
 
@@ -116,7 +117,7 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := safefile.Copy(payload, src); err != nil {
-			httpError(w, http.StatusInternalServerError, "写入失败："+key)
+			fail(w, http.StatusInternalServerError, apperr.New(apperr.AudioWrite, "写入失败："+key).WithHint("目标文件可能被占用或没有写权限"))
 			return
 		}
 
@@ -144,7 +145,7 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 	buildID, err := s.store.AddBuild(lib.ID, req.Mode, counts, replaced,
 		lib.ID+"/"+manName, items, time.Since(started).Seconds())
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "记录失败："+err.Error())
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.HistoryAdd, "记录失败").WithHint("work\\app.db 可能被占用").WithTech(err.Error()))
 		return
 	}
 	s.InvalidateIndex()
@@ -197,14 +198,14 @@ type revertRequest struct {
 func (s *Server) handleHistoryDelete(w http.ResponseWriter, r *http.Request) {
 	var req revertRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == 0 {
-		httpError(w, http.StatusBadRequest, "缺少批次 id")
+		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "缺少批次 id"))
 		return
 	}
 	s.mu.RLock()
 	lib := s.cfg.Find("")
 	s.mu.RUnlock()
 	if lib == nil {
-		httpError(w, http.StatusConflict, "还没有选择素材库")
+		fail(w, http.StatusConflict, apperr.New(apperr.LibNone, "还没有选择素材库").WithHint("先在顶部选择一个素材库"))
 		return
 	}
 
@@ -212,7 +213,7 @@ func (s *Server) handleHistoryDelete(w http.ResponseWriter, r *http.Request) {
 	if req.Restore {
 		items, err := s.store.BuildItems(req.ID)
 		if err != nil {
-			httpError(w, http.StatusInternalServerError, "读取批次失败")
+			fail(w, http.StatusInternalServerError, apperr.New(apperr.HistoryRead, "读取批次失败"))
 			return
 		}
 		marks, _ := s.store.Marks(lib.ID)
@@ -235,7 +236,7 @@ func (s *Server) handleHistoryDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := s.store.DeleteBuild(lib.ID, req.ID); err != nil {
-		httpError(w, http.StatusInternalServerError, "删除记录失败")
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.HistoryDelete, "删除记录失败"))
 		return
 	}
 	if restored > 0 {

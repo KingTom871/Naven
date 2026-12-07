@@ -6,6 +6,7 @@ import { useApp } from '../store'
 import { useConfirm } from '../useConfirm'
 import { ui } from '../ui'
 import { presets, applyCssVars, themeTransition, type Mode } from '../theme'
+import { reportError } from '../errors'
 
 const app = useApp()
 const { t } = useI18n()
@@ -56,7 +57,7 @@ async function removeLib() {
   try {
     await app.removeLib()
   } catch (e) {
-    app.notify((e as Error).message, 'error')
+    reportError(e)
   }
 }
 </script>
