@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useApp } from '../store'
 import { ui } from '../ui'
 import type { Anomaly, CsvProfile, Upload } from '../api'
+import type { Mode } from '../plan'
 
 const props = withDefaults(
   defineProps<{
@@ -20,11 +21,12 @@ const { t, te } = useI18n()
 
 const has = (k: string) => props.parts.includes(k)
 
-const modes = computed(() => [
+const modes = computed<{ key: Mode; title: string; desc: string }[]>(() => [
+  { key: 'custom', title: t('mode.custom'), desc: t('mode.customDesc') },
   { key: 'all', title: t('mode.all'), desc: t('mode.allDesc') },
-  { key: 'partial', title: t('mode.partial'), desc: t('mode.partialDesc') },
-  { key: 'blankAll', title: t('mode.blankAll'), desc: t('mode.blankAllDesc') }
-] as const)
+  { key: 'blank', title: t('mode.blank'), desc: t('mode.blankDesc') },
+  { key: 'keep', title: t('mode.keep'), desc: t('mode.keepDesc') }
+])
 
 const plan = computed(() => app.plan)
 
@@ -152,19 +154,23 @@ function openWriteback() {
 
     <div class="side-scroll" v-show="!tabbed">
       <div v-if="has('mode')" class="card">
-        <h3>{{ t('mode.title') }}</h3>
-        <div
-          v-for="m in modes"
-          :key="m.key"
-          class="mode-card"
-          :class="{ on: app.mode === m.key }"
-          @click="app.mode = m.key"
-        >
-          <input type="radio" :checked="app.mode === m.key" readonly style="margin-top: 3px" />
-          <div>
-            <b>{{ m.title }}</b>
-            <span>{{ m.desc }}</span>
-          </div>
+        <h3>{{ t('mode.title') }} <span class="muted">{{ app.selected.size || '' }}</span></h3>
+        <div class="mode-grid">
+          <button
+            v-for="m in modes"
+            :key="m.key"
+            type="button"
+            class="mode-tile"
+            :class="{ on: app.mode === m.key, idle: m.key === 'custom' }"
+            @click="m.key !== 'custom' && app.setMode(m.key)"
+          >
+            <span class="swatch" :class="m.key" />
+            <span class="mtx">
+              <b>{{ m.title }}</b>
+              <em>{{ m.desc }}</em>
+            </span>
+            <span v-if="app.mode === m.key" class="tick">✓</span>
+          </button>
         </div>
       </div>
 
@@ -278,18 +284,22 @@ function openWriteback() {
 
     <div v-if="tabbed" class="dock-body">
       <div v-if="currentTab === 'mode'" class="card flat">
-        <div
-          v-for="m in modes"
-          :key="m.key"
-          class="mode-card"
-          :class="{ on: app.mode === m.key }"
-          @click="app.mode = m.key"
-        >
-          <input type="radio" :checked="app.mode === m.key" readonly style="margin-top: 3px" />
-          <div>
-            <b>{{ m.title }}</b>
-            <span>{{ m.desc }}</span>
-          </div>
+        <div class="mode-grid">
+          <button
+            v-for="m in modes"
+            :key="m.key"
+            type="button"
+            class="mode-tile"
+            :class="{ on: app.mode === m.key, idle: m.key === 'custom' }"
+            @click="m.key !== 'custom' && app.setMode(m.key)"
+          >
+            <span class="swatch" :class="m.key" />
+            <span class="mtx">
+              <b>{{ m.title }}</b>
+              <em>{{ m.desc }}</em>
+            </span>
+            <span v-if="app.mode === m.key" class="tick">✓</span>
+          </button>
         </div>
       </div>
       <div v-else-if="currentTab === 'summary'" class="card flat">
@@ -352,7 +362,7 @@ function openWriteback() {
         {{ busy ? t('build.running') : `${t('build.action')} (${plan.total})` }}
       </n-button>
       <div class="result">
-        <div v-if="plan.error" style="color: var(--nv-warn)">{{ plan.error }}</div>
+        <div v-if="plan.error" style="color: var(--nv-warn)">{{ t('build.noMaterial') }}</div>
         <div v-else-if="result" class="ok">{{ result }}</div>
       </div>
     </div>

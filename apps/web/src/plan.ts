@@ -1,10 +1,19 @@
 import type { Family, Slot, Upload } from './api'
 
-export type Mode = 'all' | 'partial' | 'blankAll'
+export type Tone = 'material' | 'blank' | 'keep'
+
+/** 自定义不是动作，是"当前选择里的动作不一致"这个状态。 */
+export type Mode = 'custom' | 'all' | 'blank' | 'keep'
+
+export const MODE_TONE: Record<Exclude<Mode, 'custom'>, Tone> = {
+  all: 'material',
+  blank: 'blank',
+  keep: 'keep'
+}
 
 export interface Entry {
   key: string
-  action: 'material' | 'blank' | 'keep'
+  action: Tone
   material: string | null
   materialName: string | null
 }
@@ -18,45 +27,51 @@ export interface Plan {
   error: string | null
 }
 
+/** 已选中的槽位当前用什么动作，没显式设过就是替换。 */
+export function toneOf(key: string, overrides: Map<string, Tone>): Tone {
+  return overrides.get(key) ?? 'material'
+}
+
+/** 处理模式由选择里的动作汇总出来：全一致就是对应模式，否则自定义。 */
+export function modeOf(selected: Set<string>, overrides: Map<string, Tone>): Mode {
+  if (selected.size === 0) return 'custom'
+  let first: Tone | null = null
+  for (const key of selected) {
+    const tone = toneOf(key, overrides)
+    if (first === null) first = tone
+    else if (first !== tone) return 'custom'
+  }
+  if (first === 'material') return 'all'
+  if (first === 'blank') return 'blank'
+  return 'keep'
+}
+
 /**
- * 把勾选、覆盖动作、素材顺序折算成每个文件要做什么。
- *
- * all       整族每个变体都填素材，素材循环用
- * partial   勾中的填素材，同族其余留白
- * blankAll  勾中的留白，同族其余不动
+ * 把选中的槽位折算成写入计划。没选中的文件一律不动。
+ * 替换动作按素材顺序循环分配。
  */
 export function buildPlan(
   families: Family[],
   selected: Set<string>,
-  overrides: Map<string, 'material' | 'blank' | 'keep'>,
-  materials: Upload[],
-  mode: Mode
+  overrides: Map<string, Tone>,
+  materials: Upload[]
 ): Plan {
   const entries: Entry[] = []
   const counts = { material: 0, blank: 0, keep: 0 }
   const touched: Plan['touched'] = []
   let matIndex = 0
-  let error: string | null = null
+  let needsMaterial = false
 
   for (const fam of families) {
-    const anySelected = fam.slots.some((s) => selected.has(s.key))
-    if (!anySelected) continue
-
     const rows: Slot[] = []
     for (const slot of fam.slots) {
-      const isSel = selected.has(slot.key)
-      let action = overrides.get(slot.key)
-      if (!action) {
-        if (mode === 'all') action = 'material'
-        else if (mode === 'blankAll') action = isSel ? 'blank' : 'keep'
-        else action = isSel ? 'material' : 'blank'
-      }
+      if (!selected.has(slot.key)) continue
 
+      const action = toneOf(slot.key, overrides)
       let material: Upload | null = null
       if (action === 'material') {
-        if (materials.length === 0 && mode !== 'blankAll') {
-          error = '素材池是空的'
-        } else if (materials.length > 0) {
+        needsMaterial = true
+        if (materials.length > 0) {
           material = materials[matIndex % materials.length]
           matIndex++
         }
@@ -71,7 +86,7 @@ export function buildPlan(
         materialName: material ? material.name : null
       })
     }
-    touched.push({ tag: fam.tag, family: fam.family, rows })
+    if (rows.length) touched.push({ tag: fam.tag, family: fam.family, rows })
   }
 
   return {
@@ -80,6 +95,6 @@ export function buildPlan(
     touched,
     total: entries.length,
     families: touched.length,
-    error: error && entries.some((e) => e.action === 'material') ? error : null
+    error: needsMaterial && materials.length === 0 ? 'noMaterial' : null
   }
 }

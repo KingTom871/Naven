@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
 import { api, type Data, type Family, type Prefs, type Slot, type Upload } from './api'
-import { buildPlan, type Mode } from './plan'
+import { buildPlan, modeOf, MODE_TONE, type Mode, type Tone } from './plan'
 import { i18n } from './i18n'
 
-export type Tone = 'material' | 'blank' | 'keep'
+export type { Tone }
 
 export const useApp = defineStore('app', {
   state: () => ({
@@ -12,7 +12,6 @@ export const useApp = defineStore('app', {
     selected: new Set<string>(),
     overrides: new Map<string, Tone>(),
     expanded: new Set<string>(),
-    mode: 'all' as Mode,
     filter: { q: '', tag: 'ALL', hideDone: false, onlySel: false },
 
     prefs: {
@@ -38,7 +37,14 @@ export const useApp = defineStore('app', {
     history: (s) => s.data?.history ?? { count: 0, builds: [] },
     editStats: (s) => s.data?.editStats ?? { total: 0, zh: 0, en: 0 },
 
-    plan: (s) => buildPlan(s.data?.families ?? [], s.selected, s.overrides, s.materials, s.mode),
+    plan: (s) => buildPlan(s.data?.families ?? [], s.selected, s.overrides, s.materials),
+
+    // 处理模式是选择状态的汇总，不是独立开关
+    mode: (s): Mode => modeOf(s.selected, s.overrides),
+    currentTone(): Tone {
+      const m = this.mode
+      return m === 'custom' ? 'material' : MODE_TONE[m]
+    },
 
     visible: (s) => {
       const q = s.filter.q.trim().toLowerCase()
@@ -114,24 +120,35 @@ export const useApp = defineStore('app', {
     },
 
     toggleSlot(key: string) {
-      if (this.selected.has(key)) this.selected.delete(key)
-      else this.selected.add(key)
-      this.overrides.delete(key)
+      if (this.selected.has(key)) {
+        this.selected.delete(key)
+        this.overrides.delete(key)
+      } else {
+        this.selected.add(key)
+        this.overrides.set(key, this.currentTone)
+      }
     },
     setFamily(fam: Family, on: boolean) {
+      const tone = this.currentTone
       for (const s of fam.slots) {
         if (on) {
           this.selected.add(s.key)
-          this.overrides.delete(s.key)
+          this.overrides.set(s.key, tone)
         } else {
           this.selected.delete(s.key)
           this.overrides.delete(s.key)
         }
       }
     },
+    // 选一个模式 = 把当前选中的全部改成这个动作
+    setMode(mode: Mode) {
+      if (mode === 'custom') return
+      const tone = MODE_TONE[mode]
+      for (const key of this.selected) this.overrides.set(key, tone)
+    },
     setOverride(key: string, tone: Tone) {
+      this.selected.add(key)
       this.overrides.set(key, tone)
-      if (tone === 'material') this.selected.add(key)
     },
     clearSelection() {
       this.selected.clear()
@@ -209,7 +226,7 @@ export const useApp = defineStore('app', {
     async runBuild() {
       const plan = this.plan
       if (plan.error) {
-        this.notify(plan.error, 'error')
+        this.notify(i18n.global.t('build.noMaterial'), 'error')
         return null
       }
       this.busy = true

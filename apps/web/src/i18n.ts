@@ -24,12 +24,14 @@ const zh = {
 
   mode: {
     title: '处理模式',
+    custom: '自定义',
+    customDesc: '每个文件单独设置，出现不一致时自动切到这儿',
     all: '全部替换',
-    allDesc: '选中的族里每个变体都用素材填满，不够就循环',
-    partial: '部分替换 · 其余留白',
-    partialDesc: '只替换勾选的变体，同族其余变静音',
-    blankAll: '所选全部留白',
-    blankAllDesc: '把勾选的变体换成静音，同族其余不动'
+    allDesc: '选中的都用素材替换，素材循环使用',
+    blank: '全部留白',
+    blankDesc: '选中的都换成静音',
+    keep: '全部保留',
+    keepDesc: '选中的保持原版音频不动'
   },
 
   mat: { title: '素材池', empty: '把 .ogg 拖进来，顺序就是分配顺序', pick: '选择文件', clear: '清空' },
@@ -164,12 +166,14 @@ const en: typeof zh = {
 
   mode: {
     title: 'Mode',
+    custom: 'Custom',
+    customDesc: 'Per-file choices; switches here whenever they differ',
     all: 'Replace all',
-    allDesc: 'Every variant in the selected families gets a material, looping',
-    partial: 'Partial, blank the rest',
-    partialDesc: 'Only checked variants are replaced; the rest of the family goes silent',
-    blankAll: 'Blank selected',
-    blankAllDesc: 'Checked variants become silent, the rest untouched'
+    allDesc: 'Every selected file gets a material, looping',
+    blank: 'Blank all',
+    blankDesc: 'Every selected file becomes silent',
+    keep: 'Keep all',
+    keepDesc: 'Every selected file keeps its original audio'
   },
 
   mat: { title: 'Materials', empty: 'Drop .ogg files here — order is assignment order', pick: 'Choose files', clear: 'Clear' },
