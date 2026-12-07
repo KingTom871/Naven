@@ -15,9 +15,17 @@ const headings = ref<{ id: string; text: string }[]>([])
 // 从通知跳过来时暂存要定位的错误码，等 iframe 加载完再滚
 let pendingAnchor = ''
 
-const src = computed(
-  () => `/docs/troubleshooting.html?theme=${app.prefs.theme}`
+// 文档有中英两份，默认跟随界面语言，也可以在弹窗里手动切
+const docLang = ref<'zh' | 'en'>(app.prefs.lang === 'en' ? 'en' : 'zh')
+watch(
+  () => app.prefs.lang,
+  (v) => (docLang.value = v === 'en' ? 'en' : 'zh')
 )
+
+const src = computed(() => {
+  const file = docLang.value === 'en' ? 'troubleshooting.en.html' : 'troubleshooting.html'
+  return `/docs/${file}?theme=${app.prefs.theme}`
+})
 
 function doc() {
   return frame.value?.contentWindow?.document ?? null
@@ -94,11 +102,17 @@ function search() {
 
 function onLoad() {
   indexDoc()
-  if (!pendingAnchor) return
-  const anchor = pendingAnchor
+  const next = pendingAnchor || (query.value.trim() ? query.value.trim() : '')
+  if (!next) return
   pendingAnchor = ''
-  query.value = anchor.toUpperCase()
+  query.value = next
   nextTick(() => search())
+}
+
+function switchLang(lang: 'zh' | 'en') {
+  if (docLang.value === lang) return
+  docLang.value = lang
+  feedback.value = null
 }
 
 // 打开时接住错误码；iframe 每次因主题变化重载后也能重新定位
@@ -128,6 +142,10 @@ function openExternal() {
     :bordered="false"
   >
     <div class="docbar">
+      <div class="seg doclang">
+        <button :class="{ on: docLang === 'zh' }" @click="switchLang('zh')">中文</button>
+        <button :class="{ on: docLang === 'en' }" @click="switchLang('en')">EN</button>
+      </div>
       <n-input
         v-model:value="query"
         :placeholder="t('help.searchPlaceholder')"

@@ -159,16 +159,16 @@ const docsSrc = join(root, 'docs')
 const docsOut = join(root, 'dist', 'docs')
 rmSync(docsOut, { recursive: true, force: true })
 mkdirSync(docsOut, { recursive: true })
+// 只发布面向用户的文档；开发笔记留在仓库里
+const published = readdirSync(docsSrc).filter((f) => /^troubleshooting.*\.md$/.test(f))
 let docCount = 0
-for (const file of readdirSync(docsSrc)) {
-  if (!file.endsWith('.md')) continue
+for (const file of published) {
   const md = readFileSync(join(docsSrc, file), 'utf8')
   const title = (md.match(/^#\s+(.+)$/m)?.[1] ?? file).trim()
-  const html = docHtml(md, title)
-  writeFileSync(join(docsOut, file.replace(/\.md$/, '.html')), html)
+  writeFileSync(join(docsOut, file.replace(/\.md$/, '.html')), docHtml(md, title))
+  cpSync(join(docsSrc, file), join(docsOut, file))
   docCount++
 }
-cpSync(docsSrc, docsOut, { recursive: true })
 console.log(`  ${docCount} 篇文档 -> dist/docs`)
 
 console.log('[3/3] 编译后端')

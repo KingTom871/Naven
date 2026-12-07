@@ -3,12 +3,12 @@
 /apps/web/dist/
 /apps/web/node_modules/
 /apps/api/naven.exe*
-/apps/api/internal/webdist/assets/*.map
 
 # 运行时数据（数据库、上传素材、备份、缓存）
 /.runtime/
 /work/
 /.tools/
+/release/
 
 # 本地覆盖与日志
 *.log
@@ -16,10 +16,3 @@
 .env.local
 .DS_Store
 Thumbs.db
-
-# 前端构建产物（由 scripts/build.mjs 生成）
-/apps/api/internal/webdist/dist/*
-!/apps/api/internal/webdist/dist/.gitkeep
-
-# 发布产物
-/release/

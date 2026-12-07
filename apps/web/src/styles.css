@@ -595,7 +595,9 @@ input, textarea, .tx, .fam-preview, .csvmeta, .csvname, .hct, .hts, .dock-line {
   word-break: break-all;
 }
 .errops { display: flex; align-items: center; gap: 6px; }
-.docbar { display: flex; gap: 8px; margin-bottom: 8px; }
+.docbar { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
+.doclang { flex: 0 0 auto; }
+.doclang button { padding: 4px 10px; }
 .docfb {
   font-size: 11.5px; margin-bottom: 8px; padding: 6px 9px; border-radius: 7px;
   color: var(--nv-ok);
