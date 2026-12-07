@@ -125,12 +125,12 @@ func (s *Server) handleLibAdd(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	lib := s.cfg.AddLibrary(dir)
-	if err := config.Save(s.paths, s.cfg); err != nil {
-		s.mu.Unlock()
-		httpError(w, http.StatusInternalServerError, "保存配置失败")
+	err = s.saveConfig()
+	s.mu.Unlock()
+	if err != nil {
+		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
 		return
 	}
-	s.mu.Unlock()
 	s.InvalidateIndex()
 
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "lib": lib, "ogg": count})
@@ -151,10 +151,10 @@ func (s *Server) handleLibSelect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.cfg.Current = body.ID
-	err := config.Save(s.paths, s.cfg)
+	err := s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败")
+		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
 		return
 	}
 	s.InvalidateIndex()
@@ -190,10 +190,10 @@ func (s *Server) handleLibRemove(w http.ResponseWriter, r *http.Request) {
 			s.cfg.Current = keep[0].ID
 		}
 	}
-	err := config.Save(s.paths, s.cfg)
+	err := s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败")
+		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
 		return
 	}
 

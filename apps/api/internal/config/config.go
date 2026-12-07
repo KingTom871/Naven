@@ -136,14 +136,16 @@ func NewPaths(root string) (Paths, error) {
 	}
 	if docs, ok := DocumentsDir(); ok {
 		candidate := filepath.Join(docs, "Naven")
-		if err := os.MkdirAll(candidate, 0o755); err == nil {
-			p.Config = candidate
+		if dir, ok := FirstWritable([]string{candidate}); ok {
+			p.Config = dir
+			return p, nil
 		}
 	}
-	if err := os.MkdirAll(p.Config, 0o755); err != nil {
-		return p, err
+	if dir, ok := FirstWritable(FallbackConfigDirs(p)); ok {
+		p.Config = dir
+		return p, nil
 	}
-	return p, nil
+	return p, errors.New("没有可写的配置目录")
 }
 
 func (p Paths) ConfigFile() string { return filepath.Join(p.Config, "config.json") }
@@ -197,8 +199,32 @@ func LoadPrefs(p Paths) Prefs {
 
 func SavePrefs(p Paths, prefs Prefs) error { return writeJSON(p.PrefsFile(), prefs) }
 
-// FallbackConfigDir 是配置目录写不进去时的备用位置。
-func FallbackConfigDir(p Paths) string { return filepath.Join(p.Root, "work", "config") }
+// FallbackConfigDirs 返回配置目录写不进去时的备用位置，按优先级排列。
+func FallbackConfigDirs(p Paths) []string {
+	dirs := []string{filepath.Join(p.Root, "work", "config")}
+	if base, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(base, "Naven"))
+	}
+	if base := os.Getenv("LOCALAPPDATA"); base != "" {
+		dirs = append(dirs, filepath.Join(base, "Naven"))
+	}
+	return dirs
+}
+
+// FirstWritable 找一个能写进去的目录，用于启动时兜底。
+func FirstWritable(dirs []string) (string, bool) {
+	for _, d := range dirs {
+		if os.MkdirAll(d, 0o755) != nil {
+			continue
+		}
+		probe := filepath.Join(d, ".write-test")
+		if os.WriteFile(probe, []byte("ok"), 0o644) == nil {
+			_ = os.Remove(probe)
+			return d, true
+		}
+	}
+	return "", false
+}
 
 func writeJSON(path string, v any) error {
 	raw, err := json.MarshalIndent(v, "", " ")

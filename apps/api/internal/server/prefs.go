@@ -40,19 +40,22 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	s.prefs = prefs
 	err := config.SavePrefs(s.paths, prefs)
 	if err != nil {
-		// 文档目录不可写时，换到程序目录继续用，别每次保存都失败
-		fallback := config.FallbackConfigDir(s.paths)
-		if fallback != s.paths.Config {
-			s.paths.Config = fallback
-			err = config.SavePrefs(s.paths, prefs)
-			if err == nil {
-				_ = config.Save(s.paths, s.cfg)
+		// 文档目录不可写时，换到备用目录继续用，别每次保存都失败
+		for _, dir := range config.FallbackConfigDirs(s.paths) {
+			if dir == s.paths.Config {
+				continue
+			}
+			s.paths.Config = dir
+			if e := config.SavePrefs(s.paths, prefs); e == nil {
+				err = nil
+				_ = s.saveConfig()
+				break
 			}
 		}
 	}
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存失败")
+		httpError(w, http.StatusInternalServerError, "保存失败："+err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "prefs": prefs})

@@ -406,6 +406,34 @@ func (s *Server) staticHandler() http.Handler {
 	})
 }
 
+// saveConfig 落盘配置。文档目录不可写时切到程序目录重试，避免整个操作失败。
+// 调用方需持有 s.mu。
+func (s *Server) saveConfig() error {
+	err := config.Save(s.paths, s.cfg)
+	if err == nil {
+		return nil
+	}
+	log.Printf("配置写入失败（%s）：%v", s.paths.Config, err)
+	last := err
+	for _, dir := range config.FallbackConfigDirs(s.paths) {
+		if dir == s.paths.Config {
+			continue
+		}
+		s.paths.Config = dir
+		if err := config.Save(s.paths, s.cfg); err != nil {
+			log.Printf("备用配置目录不可写（%s）：%v", dir, err)
+			last = err
+			continue
+		}
+		log.Printf("配置已改写到 %s", dir)
+		if err := config.SavePrefs(s.paths, s.prefs); err != nil {
+			log.Printf("偏好写入新目录失败：%v", err)
+		}
+		return nil
+	}
+	return last
+}
+
 // ---------------------------------------------------------------- 工具
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

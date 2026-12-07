@@ -316,10 +316,10 @@ func (s *Server) handleCsvSet(w http.ResponseWriter, r *http.Request) {
 	if len(lib.CSV) == 0 {
 		lib.CSV = nil
 	}
-	err := config.Save(s.paths, s.cfg)
+	err := s.saveConfig()
 	s.mu.Unlock()
 	if err != nil {
-		httpError(w, http.StatusInternalServerError, "保存配置失败")
+		httpError(w, http.StatusInternalServerError, "保存配置失败："+err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
