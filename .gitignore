@@ -7,6 +7,7 @@
 # 运行时数据（数据库、上传素材、备份、缓存）
 /.runtime/
 /work/
+/apps/api/work/
 /.tools/
 /release/
 
