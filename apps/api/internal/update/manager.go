@@ -119,7 +119,12 @@ func (m *Manager) Updatable() bool {
 	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 		exe = resolved
 	}
-	return samePath(filepath.Dir(exe), m.opt.Root)
+	// 临时目录/用户目录在 CI 上可能出现 8.3 短路径，两边都取一次真实路径再比
+	root := m.opt.Root
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	return samePath(filepath.Dir(exe), root)
 }
 
 // State 返回给前端的完整更新状态。下载进度边下边变，所以这里动态覆盖。
