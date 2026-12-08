@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { api, type Data, type Family, type Prefs, type Slot, type Upload } from './api'
+import { api, type Data, type Family, type PakInfo, type PackOptions, type Prefs, type Slot, type Upload } from './api'
 import { buildPlan, modeOf, MODE_TONE, type Mode, type Tone } from './plan'
 import { i18n } from './i18n'
 import { reportError } from './errors'
@@ -10,6 +10,7 @@ export const useApp = defineStore('app', {
   state: () => ({
     data: null as Data | null,
     materials: [] as Upload[],
+    pakInfo: null as PakInfo | null,
     selected: new Set<string>(),
     overrides: new Map<string, Tone>(),
     hay: new Map<string, string>(),
@@ -38,6 +39,7 @@ export const useApp = defineStore('app', {
     csv: (s) => s.data?.csv ?? {},
     history: (s) => s.data?.history ?? { count: 0, builds: [] },
     editStats: (s) => s.data?.editStats ?? { total: 0, zh: 0, en: 0 },
+    pak: (s) => s.pakInfo,
 
     plan: (s) => buildPlan(s.data?.families ?? [], s.selected, s.overrides, s.materials),
 
@@ -77,7 +79,9 @@ export const useApp = defineStore('app', {
 
     async load() {
       this.data = await api.data()
-      this.materials = (await api.state()).uploads ?? []
+      const state = await api.state()
+      this.materials = state.uploads ?? []
+      this.pakInfo = state.pak ?? null
       // 搜索用的合并小写串，避免每次输入都对四个字段做 toLowerCase
       const hay = new Map<string, string>()
       for (const fam of this.data?.families ?? []) {
@@ -260,6 +264,11 @@ export const useApp = defineStore('app', {
       const res = await api.deleteBuild(id, restore)
       await this.load()
       return res
+    },
+
+    // 打包不动素材库，不刷新界面；结果由弹窗自己显示
+    async runPack(opts: PackOptions) {
+      return api.pack(opts)
     }
   }
 })

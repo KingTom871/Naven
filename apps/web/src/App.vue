@@ -20,6 +20,7 @@ import SidePanel from './components/SidePanel.vue'
 import AddLibModal from './components/AddLibModal.vue'
 import CsvModal from './components/CsvModal.vue'
 import WritebackModal from './components/WritebackModal.vue'
+import PakModal from './components/PakModal.vue'
 import ErrorHost from './components/ErrorHost.vue'
 import DocsModal from './components/DocsModal.vue'
 import { reportError } from './errors'
@@ -44,7 +45,7 @@ const layout = computed(() => (narrow.value ? 'classic' : app.prefs.layout))
 // 窄屏时面板以抽屉形式浮在上面，宽屏时占一列
 const overlay = computed(() => narrow.value)
 
-const ALL = ['mode', 'materials', 'summary', 'csv', 'history', 'build']
+const ALL = ['mode', 'materials', 'summary', 'csv', 'history', 'pak', 'build']
 
 onMounted(async () => {
   syncNarrow()
@@ -99,7 +100,7 @@ watch(
         <main v-else-if="layout === 'threeCol'" class="main three">
           <SidePanel class="col-left" :parts="['materials', 'summary']" />
           <ListPane />
-          <SidePanel class="col-right" :parts="['mode', 'csv', 'history', 'build']" />
+          <SidePanel class="col-right" :parts="['mode', 'csv', 'history', 'pak', 'build']" />
         </main>
 
         <template v-else>
@@ -110,7 +111,7 @@ watch(
             class="dock"
             docked
             tabbed
-            :parts="['mode', 'materials', 'summary', 'csv', 'history']"
+            :parts="['mode', 'materials', 'summary', 'csv', 'history', 'pak']"
           />
         </template>
 
@@ -118,6 +119,7 @@ watch(
         <AddLibModal />
         <CsvModal />
         <WritebackModal />
+        <PakModal />
         <Transition name="toast">
           <div v-if="app.toast" class="toast" :class="app.toastKind">{{ app.toast }}</div>
         </Transition>

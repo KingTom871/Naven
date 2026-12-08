@@ -195,6 +195,74 @@ format converter and drag it in again.
 
 ---
 
+## NAV-8001 repak.exe not found
+
+**Symptom**: clicking **Export .pak** says the packer is missing.
+
+**Cause**: the `tools` folder from the release was deleted, or a self-built copy has no `repak.exe`.
+
+**Fix**: unpack the release zip again and put `tools` back next to the program. The expected path is
+`<program>\tools\repak.exe`.
+
+---
+
+## NAV-8002 Pack staging failed
+
+**Symptom**: export fails right away while creating the staging folder or copying files.
+
+**Cause**: `work\pack` is not writable, or the disk is full. Packing first copies the selected audio
+into `work\pack`, so it needs roughly as much free space as the library itself.
+
+**Fix**:
+1. Check free disk space
+2. Make sure `work` is not read-only
+3. Add `naven.exe` to the antivirus allow list
+
+---
+
+## NAV-8003 repak failed
+
+**Symptom**: export ends with a packing failure.
+
+**Cause**: `repak.exe` could not start or was blocked. The **details** in the notification contain the
+last lines of repak's output.
+
+**Fix**:
+1. Run `tools\repak.exe` in a terminal; if it prints help, the binary itself is fine
+2. An antivirus may block it as an unknown program — allow it and retry
+3. Packing 30k+ files keeps the disk busy; avoid other heavy work meanwhile
+
+---
+
+## NAV-8004 repak produced no file
+
+**Symptom**: repak reported success but `work\paks` has no pak, or the rename failed.
+
+**Fix**: check the repak output in **details**; make sure `work\paks` is writable and no same-named file
+is locked. Restart the program and retry.
+
+---
+
+## NAV-8005 Nothing to pack
+
+**Symptom**: export is rejected.
+
+**Cause**: by default only changed files are packed, and nothing has been replaced yet; or the library
+folder holds no `.ogg`.
+
+**Fix**: replace a batch first, or tick **Whole library**.
+
+---
+
+## NAV-8006 No usable characters in the name
+
+**Cause**: the name only contains characters that are illegal in file names
+(`\ / : * ? " < > |`).
+
+**Fix**: use letters, digits and underscores, e.g. `SWATA_01_Fix`.
+
+---
+
 ## NAV-9001 ~ NAV-9004 Request rejected
 
 These mean: malformed request, confirmation required, nothing to do, unknown action. Normal use

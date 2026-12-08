@@ -82,7 +82,7 @@ const zh = {
 
   delim: { comma: '逗号', semicolon: '分号', tab: '制表符', pipe: '竖线' },
 
-  parts: { mode: '模式', materials: '素材', summary: '概览', csv: '台词表', history: '历史' },
+  parts: { mode: '模式', materials: '素材', summary: '概览', csv: '台词表', history: '历史', pak: '打包' },
 
   anom: {
     unbalanced_quote: '引号不闭合',
@@ -111,6 +111,26 @@ const zh = {
     backups: '新增备份 {n}',
     running: '正在写入…',
     noMaterial: '素材池是空的'
+  },
+
+  pak: {
+    title: '导出 .pak',
+    action: '导出 .pak',
+    hint: '默认只打改动过的文件，产物在 work\\paks',
+    nameLabel: '名称',
+    nameHint: '产物：{name}',
+    all: '整库打包',
+    allDesc: '把目录里的全部音频都打进去，不只是改动过的',
+    csv: '带上台词表',
+    csvDesc: '暂按「和音频同目录」塞进 pak 的同一层，不对就关掉',
+    csvNone: '这个目录里没找到台词表',
+    summary: '将打包 {n} 个音频文件',
+    noTool: '找不到 repak.exe，发布包的 tools 目录可能被删了',
+    output: '输出目录：{dir}',
+    ok: '已生成 {name}',
+    files: '个音频',
+    copy: '复制路径',
+    copied: '已复制'
   },
 
   edit: { unsaved: '未同步的改动 {n} 处', sync: '同步到 CSV', undoAll: '撤销全部', hint: '点击修改', revert: '还原成原表值' },
@@ -250,7 +270,7 @@ const en: typeof zh = {
 
   delim: { comma: 'comma', semicolon: 'semicolon', tab: 'tab', pipe: 'pipe' },
 
-  parts: { mode: 'Mode', materials: 'Materials', summary: 'Selection', csv: 'Subtitles', history: 'History' },
+  parts: { mode: 'Mode', materials: 'Materials', summary: 'Selection', csv: 'Subtitles', history: 'History', pak: 'Pak' },
 
   anom: {
     unbalanced_quote: 'Unclosed quote',
@@ -279,6 +299,26 @@ const en: typeof zh = {
     backups: '{n} new backups',
     running: 'Writing…',
     noMaterial: 'No materials yet'
+  },
+
+  pak: {
+    title: 'Export .pak',
+    action: 'Export .pak',
+    hint: 'Only changed files by default; output goes to work\\paks',
+    nameLabel: 'Name',
+    nameHint: 'Output: {name}',
+    all: 'Whole library',
+    allDesc: 'Pack every audio file in the folder, not just the changed ones',
+    csv: 'Include subtitles',
+    csvDesc: 'Assumes the tables sit next to the audio and puts them in the same pak folder',
+    csvNone: 'No subtitle table found in this folder',
+    summary: '{n} audio files will be packed',
+    noTool: 'repak.exe not found — the tools folder in the release may be missing',
+    output: 'Output folder: {dir}',
+    ok: 'Created {name}',
+    files: 'audio files',
+    copy: 'Copy path',
+    copied: 'Copied'
   },
 
   edit: { unsaved: '{n} unsaved changes', sync: 'Sync to CSV', undoAll: 'Undo all', hint: 'Click to edit', revert: 'Revert to original' },

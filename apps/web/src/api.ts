@@ -135,6 +135,38 @@ export interface Upload {
   order: number
 }
 
+/** 打包工具的可用性与固定参数，由 /api/state 带回来。 */
+export interface PakInfo {
+  tool: boolean
+  dir: string
+  prefix: string
+  mount: string
+  version: string
+  compression: string
+}
+
+export interface PackOptions {
+  name: string
+  all: boolean
+  csv: boolean
+}
+
+export interface PackResult {
+  pak: string
+  path: string
+  dir: string
+  bytes: number
+  files: number
+  csv: string[]
+  skipped?: string[]
+  warnings?: string[]
+  elapsed: number
+  mount: string
+  version: string
+  compression: string
+  all: boolean
+}
+
 /** 后端返回的失败，带错误码与排查建议。 */
 export class ApiError extends Error {
   code?: string
@@ -181,7 +213,8 @@ export const api = {
   data: () => request<Data>('/api/data'),
   prefs: () => request<{ prefs: Prefs }>('/api/prefs'),
   savePrefs: (patch: Partial<Prefs>) => request<{ prefs: Prefs }>('/api/prefs', json(patch)),
-  state: () => request<{ libs: Library[]; current: string; uploads: Upload[]; blank: boolean }>('/api/state'),
+  state: () =>
+    request<{ libs: Library[]; current: string; uploads: Upload[]; blank: boolean; pak: PakInfo }>('/api/state'),
 
   addLib: (path: string) =>
     request<{ lib: Library; ogg: number }>('/api/lib/add', json({ path })),
@@ -223,7 +256,9 @@ export const api = {
   restoreCsv: (which: 'zh' | 'en', backup: string) =>
     request('/api/csv/restore', json({ which, backup })),
   backups: () => request<{ items: string[] }>('/api/backups'),
-  setCsv: (payload: Record<string, unknown>) => request('/api/csv/set', json(payload))
+  setCsv: (payload: Record<string, unknown>) => request('/api/csv/set', json(payload)),
+
+  pack: (opts: PackOptions) => request<PackResult>('/api/pak', json(opts))
 }
 
 export interface WritebackResult {

@@ -4,7 +4,7 @@
 //
 //	<程序目录>/web              前端静态文件（由打包脚本放好）
 //	<程序目录>/assets           随程序带的资源（blank.ogg）
-//	<程序目录>/work             数据库、缓存、上传、备份、清单
+//	<程序目录>/work             数据库、缓存、上传、备份、清单、打包产物
 //	<文档>/Naven/config.json    库登记
 //	<文档>/Naven/prefs.json     界面偏好（主题、布局、语言、主色）
 package config
@@ -62,6 +62,8 @@ type Paths struct {
 	Uploads  string
 	Backups  string
 	Manifests string
+	Packs    string // 导出的 .pak
+	PackWork string // 打包暂存目录（打完就删）
 	Config   string // 用户配置目录
 }
 
@@ -118,8 +120,10 @@ func NewPaths(root string) (Paths, error) {
 		Uploads:   filepath.Join(root, "work", "uploads"),
 		Backups:   filepath.Join(root, "work", "backups"),
 		Manifests: filepath.Join(root, "manifests"),
+		Packs:     filepath.Join(root, "work", "paks"),
+		PackWork:  filepath.Join(root, "work", "pack"),
 	}
-	for _, d := range []string{p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests} {
+	for _, d := range []string{p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests, p.Packs, p.PackWork} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return p, err
 		}

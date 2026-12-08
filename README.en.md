@@ -56,6 +56,26 @@ Editing: click a Chinese or English line, press Enter to save. Edits are kept lo
 you press **Sync to CSV**. That shows a preview of every line it would change, then backs up
 the file and writes it atomically.
 
+## Exporting a .pak
+
+Once the audio is replaced and the subtitles are synced, click **Export .pak** in the side panel.
+The result lands in `<program>\work\paks\`:
+
+```
+pakchunk999-<the name you type>.pak
+```
+
+- Only **changed** files are packed by default (replaced or blanked); tick **Whole library** to pack everything
+- **Include subtitles** puts `sub_zh.csv` / `sub_en.csv` into the same pak folder as the audio. This is
+  provisional: it assumes the tables sit next to the audio. Turn it off if unsure
+  path hash seed `0`
+- Packing runs `tools\repak.exe` from the program folder
+- Repak Repo: https://github.com/trumank/repak, thanks to `trumank`
+
+Paths inside the pak are `ReadyOrNot/Content/VO_PC/<folder>/<file>.ogg`, where `<folder>` is the
+library folder name (e.g. `SWATA_01`). Install instructions (where to drop the pak, whether to ship a
+readme) are not written yet.
+
 ## Where files live
 
 | What | Where |
@@ -64,8 +84,9 @@ the file and writes it atomically.
 | Frontend | `web/` |
 | Silent clip | `assets/blank.ogg` |
 | Help docs | `docs/` |
+| Packer | `tools/repak.exe` |
 | Settings (libraries, theme, layout, language) | `Documents\Naven\` |
-| Database, cache, uploads, backups | `<program>\work\` |
+| Database, cache, uploads, backups, exported paks | `<program>\work\` |
 
 If the settings folder is not writable — antivirus "controlled folder access" often causes
 this — it falls back to `<program>\work\config`, then `%AppData%\Naven`, then
@@ -73,7 +94,7 @@ this — it falls back to `<program>\work\config`, then `%AppData%\Naven`, then
 
 ## Status
 
-`0.1.0`, first usable release. The two × rows are later work.
+`0.1.0`, first usable release. Rows marked × are later work.
 
 | Capability | Status | Notes |
 | --- | --- | --- |
@@ -83,11 +104,11 @@ this — it falls back to `<program>\work\config`, then `%AppData%\Naven`, then
 | History and revert | ✔ | per batch, verified byte-for-byte |
 | Subtitle reading | ✔ | encoding / delimiter / strategy autodetect |
 | Subtitle editing and write-back | ✔ | preview, backup, atomic write |
+| Pak export | ✔ | changed files by default, whole library optional |
 | Three layouts | ✔ | classic / three-column / bottom dock |
 | Light and dark theme | ✔ | circular reveal transition |
 | Chinese and English UI | ✔ | help docs too |
 | Error codes and help | ✔ | NAV-xxxx, copyable report |
-| Pak export | × | planned 0.2 |
 | Update check | × | planned 0.3 |
 
 ## When something breaks
@@ -113,6 +134,7 @@ dist/naven.exe
 dist/web/          frontend
 dist/assets/       blank.ogg
 dist/docs/         help docs
+dist/tools/        repak.exe and friends
 release/           clean folder and zip, only the above
 ```
 
@@ -135,6 +157,7 @@ apps/api/           Go backend
 apps/web/           Vue 3 + Naive UI
 assets/             blank.ogg
 docs/               help docs
+tools/              repak.exe (used for pak export)
 scripts/            build scripts
 ```
 

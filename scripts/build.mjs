@@ -181,6 +181,19 @@ execFileSync(go, ['build', '-trimpath', '-ldflags', ldflags, '-o', exe, './cmd/n
 const size = (statSync(exe).size / (1024 * 1024)).toFixed(1)
 console.log(`\n✓ ${exe}  (${size} MB)`)
 
+// repak.exe 不进 exe，跟着程序目录的 tools/ 走（见 dev-notes）
+const toolsSrc = join(root, 'tools')
+let toolsOk = false
+if (existsSync(join(toolsSrc, 'repak.exe'))) {
+  const toolsOut = join(outDir, 'tools')
+  rmSync(toolsOut, { recursive: true, force: true })
+  cpSync(toolsSrc, toolsOut, { recursive: true })
+  toolsOk = true
+  console.log(`  ${readdirSync(toolsSrc).length} 个打包工具 -> dist/tools`)
+} else {
+  console.log('  · 没找到 tools/repak.exe，导出的 .pak 会在运行时缺工具')
+}
+
 // 发布目录：只放运行时需要的东西，不含 work/db 等调试产物
 const relRoot = join(root, 'release')
 const relDir = join(relRoot, `naven-${ver}`)
@@ -190,6 +203,7 @@ cpSync(exe, join(relDir, 'naven.exe'))
 cpSync(webOut, join(relDir, 'web'), { recursive: true })
 cpSync(join(root, 'dist', 'assets'), join(relDir, 'assets'), { recursive: true })
 cpSync(join(root, 'dist', 'docs'), join(relDir, 'docs'), { recursive: true })
+if (toolsOk) cpSync(join(outDir, 'tools'), join(relDir, 'tools'), { recursive: true })
 
 const zipPath = join(relRoot, `naven-${ver}.zip`)
 rmSync(zipPath, { force: true })
@@ -206,4 +220,5 @@ if (zip.status === 0 && existsSync(zipPath)) {
 }
 console.log(`✓ ${join(root, 'dist', 'web')}  (前端目录)`)
 console.log(`✓ ${join(root, 'dist', 'docs')}  (排查文档)`)
+if (toolsOk) console.log(`✓ ${join(root, 'dist', 'tools')}  (repak 等打包工具)`)
 console.log('\n发布用 release/ 里的目录或 zip；dist/ 是开发工作区，含调试产生的 work/ 数据。')

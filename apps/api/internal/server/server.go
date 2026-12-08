@@ -83,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/csv/writeback", s.handleWriteback)
 	mux.HandleFunc("POST /api/csv/restore", s.handleCsvRestore)
 	mux.HandleFunc("POST /api/csv/set", s.handleCsvSet)
+	mux.HandleFunc("POST /api/pak", s.handlePak)
 	mux.HandleFunc("GET /api/backups", s.handleBackups)
 	mux.Handle("/", s.staticHandler())
 	return withLogging(mux)
@@ -109,6 +110,14 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		"current": cfg.Current,
 		"blank":   fileExists(s.paths.BlankOGG),
 		"uploads": s.listUploads(),
+		"pak": map[string]any{
+			"tool":        s.repakTool() != "",
+			"dir":         s.paths.Packs,
+			"prefix":      pakPrefix,
+			"mount":       pakMountPoint,
+			"version":     pakVersion,
+			"compression": pakCompression,
+		},
 	})
 }
 

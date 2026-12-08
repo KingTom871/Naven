@@ -297,6 +297,15 @@ function openWriteback() {
           </div>
         </div>
       </div>
+      <div v-if="has('pak')" class="card">
+        <h3>{{ t('pak.title') }}</h3>
+        <div class="muted" style="font-size: 11px">{{ t('pak.hint') }}</div>
+        <div style="margin-top: 8px">
+          <n-button size="small" block type="primary" :disabled="!app.data?.lib" @click="ui.pak = true">
+            {{ t('pak.action') }}
+          </n-button>
+        </div>
+      </div>
     </div>
 
     <div v-if="tabbed" class="dock-body">
@@ -363,6 +372,15 @@ function openWriteback() {
           <span class="mono">{{ b.ts.slice(5, 16) }}</span>
           <span class="muted">+{{ b.counts.material || 0 }} / ∅{{ b.counts.blank || 0 }}</span>
           <button class="link" @click="revert(b.id, true)">↺</button>
+        </div>
+      </div>
+      <div v-else-if="currentTab === 'pak'" class="card flat">
+        <div class="dock-line">
+          <span class="mono">{{ app.pak?.dir || '' }}</span>
+          <div class="grow" />
+          <n-button size="tiny" type="primary" :disabled="!app.data?.lib" @click="ui.pak = true">
+            {{ t('pak.action') }}
+          </n-button>
         </div>
       </div>
     </div>

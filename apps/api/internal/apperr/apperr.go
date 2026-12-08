@@ -6,7 +6,7 @@
 //	NAV-2xxx  素材库与路径          NAV-3xxx  台词表
 //	NAV-4xxx  音频与素材文件        NAV-5xxx  上传
 //	NAV-6xxx  台词改动              NAV-7xxx  历史记录
-//	NAV-9xxx  请求与兜底
+//	NAV-8xxx  打包                  NAV-9xxx  请求与兜底
 package apperr
 
 import "strings"
@@ -65,6 +65,14 @@ const (
 	HistoryAdd     Code = "NAV-7001"
 	HistoryRead    Code = "NAV-7002"
 	HistoryDelete  Code = "NAV-7003"
+
+	// 打包
+	PakTool   Code = "NAV-8001"
+	PakStage  Code = "NAV-8002"
+	PakRun    Code = "NAV-8003"
+	PakOutput Code = "NAV-8004"
+	PakEmpty  Code = "NAV-8005"
+	PakName   Code = "NAV-8006"
 )
 
 // Detail 是返回给前端的一条错误。
