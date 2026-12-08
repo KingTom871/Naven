@@ -263,6 +263,32 @@ folder holds no `.ogg`.
 
 ---
 
+## NAV-8007 pak file not found
+
+**Symptom**: **Unpack** says the file is missing, or that only `.pak` is supported.
+
+**Cause**: wrong path, moved file, or a zip / rar was picked.
+
+**Fix**: select the file in Explorer, copy the full path from the address bar and paste it in; only
+`.pak` files can be unpacked.
+
+---
+
+## NAV-8008 Unpack failed
+
+**Symptom**: unpacking fails partway.
+
+**Cause**: a damaged pak, a pak locked by the game, or an encrypted pak (these cannot be unpacked).
+
+**Fix**:
+1. Close the game and retry
+2. Try another pak to see whether the file itself is the problem
+3. **Details** holds the last lines of repak output — attach them when reporting
+
+A half-written output folder is cleaned up automatically.
+
+---
+
 ## NAV-9001 ~ NAV-9004 Request rejected
 
 These mean: malformed request, confirmation required, nothing to do, unknown action. Normal use

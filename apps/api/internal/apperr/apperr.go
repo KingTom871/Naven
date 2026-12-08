@@ -73,6 +73,8 @@ const (
 	PakOutput Code = "NAV-8004"
 	PakEmpty  Code = "NAV-8005"
 	PakName   Code = "NAV-8006"
+	PakFile   Code = "NAV-8007"
+	PakUnpack Code = "NAV-8008"
 )
 
 // Detail 是返回给前端的一条错误。

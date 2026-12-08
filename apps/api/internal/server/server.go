@@ -84,6 +84,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/csv/restore", s.handleCsvRestore)
 	mux.HandleFunc("POST /api/csv/set", s.handleCsvSet)
 	mux.HandleFunc("POST /api/pak", s.handlePak)
+	mux.HandleFunc("POST /api/pak/unpack", s.handlePakUnpack)
 	mux.HandleFunc("GET /api/backups", s.handleBackups)
 	mux.Handle("/", s.staticHandler())
 	return withLogging(mux)

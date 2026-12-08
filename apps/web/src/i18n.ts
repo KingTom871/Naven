@@ -133,6 +133,20 @@ const zh = {
     copied: '已复制'
   },
 
+  unpack: {
+    title: '解包 .pak',
+    pathLabel: '.pak 路径',
+    pathPlaceholder: 'D:\\Mods\\pakchunk999-xxx.pak',
+    hint: '解到 pak 旁边的同名目录；已有同名目录会加 -unpacked 后缀，不覆盖任何文件',
+    action: '解包',
+    running: '正在解包…',
+    ok: '已解包到',
+    notify: '解包完成',
+    files: '{n} 个文件',
+    copy: '复制路径',
+    copied: '已复制'
+  },
+
   edit: { unsaved: '未同步的改动 {n} 处', sync: '同步到 CSV', undoAll: '撤销全部', hint: '点击修改', revert: '还原成原表值' },
 
   wb: {
@@ -317,6 +331,20 @@ const en: typeof zh = {
     output: 'Output folder: {dir}',
     ok: 'Created {name}',
     files: 'audio files',
+    copy: 'Copy path',
+    copied: 'Copied'
+  },
+
+  unpack: {
+    title: 'Unpack .pak',
+    pathLabel: 'Path to .pak',
+    pathPlaceholder: 'D:\\Mods\\pakchunk999-xxx.pak',
+    hint: 'Unpacks next to the pak into a same-named folder; if it exists a -unpacked suffix is added, nothing is overwritten',
+    action: 'Unpack',
+    running: 'Unpacking…',
+    ok: 'Unpacked to',
+    notify: 'Unpack done',
+    files: '{n} files',
     copy: 'Copy path',
     copied: 'Copied'
   },

@@ -300,9 +300,12 @@ function openWriteback() {
       <div v-if="has('pak')" class="card">
         <h3>{{ t('pak.title') }}</h3>
         <div class="muted" style="font-size: 11px">{{ t('pak.hint') }}</div>
-        <div style="margin-top: 8px">
-          <n-button size="small" block type="primary" :disabled="!app.data?.lib" @click="ui.pak = true">
+        <div style="margin-top: 8px; display: flex; gap: 6px">
+          <n-button size="small" type="primary" style="flex: 1" :disabled="!app.data?.lib" @click="ui.pak = true">
             {{ t('pak.action') }}
+          </n-button>
+          <n-button size="small" style="flex: 1" @click="ui.unpack = true">
+            {{ t('unpack.title') }}
           </n-button>
         </div>
       </div>
@@ -381,6 +384,7 @@ function openWriteback() {
           <n-button size="tiny" type="primary" :disabled="!app.data?.lib" @click="ui.pak = true">
             {{ t('pak.action') }}
           </n-button>
+          <n-button size="tiny" @click="ui.unpack = true">{{ t('unpack.action') }}</n-button>
         </div>
       </div>
     </div>

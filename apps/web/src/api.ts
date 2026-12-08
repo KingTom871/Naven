@@ -167,6 +167,13 @@ export interface PackResult {
   all: boolean
 }
 
+export interface UnpackResult {
+  pak: string
+  dir: string
+  files: number
+  elapsed: number
+}
+
 /** 后端返回的失败，带错误码与排查建议。 */
 export class ApiError extends Error {
   code?: string
@@ -258,7 +265,8 @@ export const api = {
   backups: () => request<{ items: string[] }>('/api/backups'),
   setCsv: (payload: Record<string, unknown>) => request('/api/csv/set', json(payload)),
 
-  pack: (opts: PackOptions) => request<PackResult>('/api/pak', json(opts))
+  pack: (opts: PackOptions) => request<PackResult>('/api/pak', json(opts)),
+  unpackPak: (path: string) => request<UnpackResult>('/api/pak/unpack', json({ path }))
 }
 
 export interface WritebackResult {

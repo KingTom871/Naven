@@ -76,6 +76,10 @@ Paths inside the pak are `ReadyOrNot/Content/VO_PC/<folder>/<file>.ogg`, where `
 library folder name (e.g. `SWATA_01`). Install instructions (where to drop the pak, whether to ship a
 readme) are not written yet.
 
+**Unpack .pak** does one thing: unpacks a pak back into a folder. It lands next to the pak in a
+same-named folder, adding a `-unpacked` suffix when that exists; existing files are never
+overwritten and nothing is imported into the library.
+
 ## Where files live
 
 | What | Where |

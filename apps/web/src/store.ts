@@ -11,6 +11,7 @@ export const useApp = defineStore('app', {
     data: null as Data | null,
     materials: [] as Upload[],
     pakInfo: null as PakInfo | null,
+    lastPak: '',
     selected: new Set<string>(),
     overrides: new Map<string, Tone>(),
     hay: new Map<string, string>(),
@@ -268,7 +269,14 @@ export const useApp = defineStore('app', {
 
     // 打包不动素材库，不刷新界面；结果由弹窗自己显示
     async runPack(opts: PackOptions) {
-      return api.pack(opts)
+      const res = await api.pack(opts)
+      this.lastPak = res.path
+      return res
+    },
+
+    // 解包纯本地展开，不碰素材库
+    async runUnpack(path: string) {
+      return api.unpackPak(path)
     }
   }
 })

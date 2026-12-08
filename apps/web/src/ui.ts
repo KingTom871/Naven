@@ -8,6 +8,7 @@ export const ui = reactive({
   writeback: false,
   writebackWhich: 'zh' as 'zh' | 'en',
   pak: false,
+  unpack: false,
   docOpen: false,
   docAnchor: '' as string
 })
