@@ -11,7 +11,8 @@ What it does: scans a folder, groups files by family, lets you pick which ones t
 drag in your own audio, overwrites the files, keeps backups, and can roll back.
 It also reads and writes the subtitle table.
 
-Runs locally only. No network, nothing uploaded.
+Runs locally and uploads nothing. The only network access is the optional update check,
+which reads public GitHub Release metadata and sends no local data.
 
 [中文说明](README.md)
 
@@ -80,6 +81,22 @@ readme) are not written yet.
 same-named folder, adding a `-unpacked` suffix when that exists; existing files are never
 overwritten and nothing is imported into the library.
 
+## Update check
+
+The version button (`v0.1.0`) in the header opens it; a small dot appears when a newer release exists.
+
+- Checks automatically on launch (can be turned off in the dialog) and downloads in the background
+- Click **Install on next launch**; files are replaced the **next time you start Naven**
+- Only `naven.exe`, `web/`, `assets/`, `docs/` and `tools/` are replaced; `work/` and
+  `Documents\Naven\` are untouched
+- Packages are verified with SHA-256; a bad package is refused and a failed install rolls back
+
+GitHub is often unreachable from mainland China. Enter a proxy (e.g. `http://127.0.0.1:7890`)
+in the update dialog and click **Retry with proxy**; if a system proxy is enabled (Clash etc.),
+plain retry already uses it. Otherwise download the zip from the Releases page and replace by hand.
+
+For fully offline machines, start with `--no-update` or set `NAVEN_NO_UPDATE=1`.
+
 ## Where files live
 
 | What | Where |
@@ -113,7 +130,7 @@ this — it falls back to `<program>\work\config`, then `%AppData%\Naven`, then
 | Light and dark theme | ✔ | circular reveal transition |
 | Chinese and English UI | ✔ | help docs too |
 | Error codes and help | ✔ | NAV-xxxx, copyable report |
-| Update check | × | planned 0.3 |
+| Update check | ✔ | auto check/download, install on next launch, opt-out |
 
 ## When something breaks
 
@@ -139,7 +156,8 @@ dist/web/          frontend
 dist/assets/       blank.ogg
 dist/docs/         help docs
 dist/tools/        repak.exe and friends
-release/           clean folder and zip, only the above
+dist/version.json  version, commit, build time
+release/           clean folder and zip (with a .sha256 next to the zip)
 ```
 
 Backend only:
@@ -157,6 +175,7 @@ apps/api/           Go backend
   internal/dialogue/subtitle parsing and writing
   internal/store/   SQLite
   internal/server/  HTTP API
+  internal/update/  update check and self-update
   internal/apperr/  error codes
 apps/web/           Vue 3 + Naive UI
 assets/             blank.ogg

@@ -40,31 +40,46 @@ type Config struct {
 	Libs    []Library `json:"libs"`
 }
 
+// UpdatePrefs 是更新相关的偏好。AutoCheck / AutoDownload 默认为开，
+// 老配置文件里没有这一段，LoadPrefs 会补上默认值。
+type UpdatePrefs struct {
+	AutoCheck    bool   `json:"autoCheck"`
+	AutoDownload bool   `json:"autoDownload"`
+	Proxy        string `json:"proxy"`
+}
+
+func DefaultUpdatePrefs() *UpdatePrefs {
+	return &UpdatePrefs{AutoCheck: true, AutoDownload: true}
+}
+
 // Prefs 是用户个性化设置，跟人走而不是跟程序目录走。
 type Prefs struct {
-	Theme   string `json:"theme"`   // dark | light
-	Layout  string `json:"layout"`  // classic | threeCol | dock
-	Primary string `json:"primary"` // 主色
-	Lang    string `json:"lang"`    // zh | en
+	Theme   string       `json:"theme"`   // dark | light
+	Layout  string       `json:"layout"`  // classic | threeCol | dock
+	Primary string       `json:"primary"` // 主色
+	Lang    string       `json:"lang"`    // zh | en
+	Update  *UpdatePrefs `json:"update,omitempty"`
 }
 
 func DefaultPrefs() Prefs {
-	return Prefs{Theme: "dark", Layout: "classic", Primary: "#7C8CF8", Lang: "zh"}
+	return Prefs{Theme: "dark", Layout: "classic", Primary: "#7C8CF8", Lang: "zh",
+		Update: DefaultUpdatePrefs()}
 }
 
 type Paths struct {
-	Root     string
-	Web      string
-	Assets   string
-	BlankOGG string
-	Work     string
-	Cache    string
-	Uploads  string
-	Backups  string
+	Root      string
+	Web       string
+	Assets    string
+	BlankOGG  string
+	Work      string
+	Cache     string
+	Uploads   string
+	Backups   string
 	Manifests string
-	Packs    string // 导出的 .pak
-	PackWork string // 打包暂存目录（打完就删）
-	Config   string // 用户配置目录
+	Packs     string // 导出的 .pak
+	PackWork  string // 打包暂存目录（打完就删）
+	Update    string // 检查更新、下载与暂存
+	Config    string // 用户配置目录
 }
 
 // ResolveRoot 找程序目录：优先可执行文件旁边，其次当前目录。
@@ -122,8 +137,9 @@ func NewPaths(root string) (Paths, error) {
 		Manifests: filepath.Join(root, "manifests"),
 		Packs:     filepath.Join(root, "work", "paks"),
 		PackWork:  filepath.Join(root, "work", "pack"),
+		Update:    filepath.Join(root, "work", "update"),
 	}
-	for _, d := range []string{p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests, p.Packs, p.PackWork} {
+	for _, d := range []string{p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests, p.Packs, p.PackWork, p.Update} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return p, err
 		}
@@ -198,6 +214,10 @@ func LoadPrefs(p Paths) Prefs {
 	if prefs.Lang != "zh" && prefs.Lang != "en" {
 		prefs.Lang = "zh"
 	}
+	if prefs.Update == nil {
+		prefs.Update = DefaultUpdatePrefs()
+	}
+	prefs.Update.Proxy = strings.TrimSpace(prefs.Update.Proxy)
 	return prefs
 }
 

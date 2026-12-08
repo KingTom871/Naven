@@ -4,6 +4,7 @@
 //   node scripts/build.mjs          正常构建
 //   node scripts/build.mjs --skip-web   只重编后端（前端产物已经就位时）
 import { execFileSync, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -29,6 +30,23 @@ function version() {
   }
 }
 
+// 版本号以 package.json 为准；CI 用 tag 覆盖，但不允许两边对不上。
+function resolveVersion() {
+  const pkg = version()
+  const fromEnv = (process.env.NAVEN_VERSION ?? '').replace(/^v/i, '')
+  if (fromEnv && fromEnv !== pkg) {
+    fail(`NAVEN_VERSION=${fromEnv} 和 apps/web/package.json (${pkg}) 不一致；先改版本号再打 tag`)
+  }
+  return fromEnv || pkg
+}
+
+function commitHash() {
+  const fromEnv = process.env.GITHUB_SHA || process.env.NAVEN_COMMIT
+  if (fromEnv) return fromEnv.slice(0, 7)
+  const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' })
+  return r.status === 0 ? r.stdout.trim() : 'unknown'
+}
+
 function findGo() {
   const candidates = [
     process.env.GO_BIN,
@@ -43,9 +61,15 @@ function findGo() {
   fail('找不到 Go 工具链。装一个 Go 1.23+，或把 go.exe 放到 .tools/go/bin/')
 }
 
-const ver = version()
+const ver = resolveVersion()
+const commit = commitHash()
+const built = new Date().toISOString()
+const platform = process.platform === 'win32' ? 'windows' : process.platform === 'darwin' ? 'macos' : 'linux'
+const arch = process.arch === 'x64' ? 'amd64' : process.arch
+const zipName = `naven-${ver}-${platform}-${arch}.zip`
 const go = findGo()
 console.log(`Naven ${ver}`)
+console.log(`Commit: ${commit}`)
 console.log(`Go: ${go}`)
 
 if (!skipWeb) {
@@ -174,7 +198,12 @@ console.log(`  ${docCount} 篇文档 -> dist/docs`)
 console.log('[3/3] 编译后端')
 mkdirSync(outDir, { recursive: true })
 const exe = join(outDir, process.platform === 'win32' ? 'naven.exe' : 'naven')
-const ldflags = `-s -w -X naven/internal/server.Version=${ver}`
+const ldflags = [
+  '-s', '-w',
+  `-X naven/internal/server.Version=${ver}`,
+  `-X naven/internal/server.Commit=${commit}`,
+  `-X naven/internal/server.Built=${built}`
+].join(' ')
 execFileSync(go, ['build', '-trimpath', '-ldflags', ldflags, '-o', exe, './cmd/naven'],
   { cwd: apiDir, stdio: 'inherit' })
 
@@ -197,6 +226,7 @@ if (existsSync(join(toolsSrc, 'repak.exe'))) {
 // 发布目录：只放运行时需要的东西，不含 work/db 等调试产物
 const relRoot = join(root, 'release')
 const relDir = join(relRoot, `naven-${ver}`)
+const versionInfo = { version: ver, commit, built, repo: 'KingTom871/Naven' }
 rmSync(relDir, { recursive: true, force: true })
 mkdirSync(relDir, { recursive: true })
 cpSync(exe, join(relDir, 'naven.exe'))
@@ -204,8 +234,11 @@ cpSync(webOut, join(relDir, 'web'), { recursive: true })
 cpSync(join(root, 'dist', 'assets'), join(relDir, 'assets'), { recursive: true })
 cpSync(join(root, 'dist', 'docs'), join(relDir, 'docs'), { recursive: true })
 if (toolsOk) cpSync(join(outDir, 'tools'), join(relDir, 'tools'), { recursive: true })
+// 更新器用 version.json 核对包里的版本，必须和发布 tag 一致
+writeFileSync(join(relDir, 'version.json'), JSON.stringify(versionInfo, null, 2) + '\n')
+writeFileSync(join(outDir, 'version.json'), JSON.stringify(versionInfo, null, 2) + '\n')
 
-const zipPath = join(relRoot, `naven-${ver}.zip`)
+const zipPath = join(relRoot, zipName)
 rmSync(zipPath, { force: true })
 const zip = spawnSync('powershell', [
   '-NoProfile', '-NonInteractive', '-Command',
@@ -215,6 +248,10 @@ const zip = spawnSync('powershell', [
 console.log(`✓ ${relDir}  (发布目录)`)
 if (zip.status === 0 && existsSync(zipPath)) {
   console.log(`✓ ${zipPath}  (${(statSync(zipPath).size / (1024 * 1024)).toFixed(1)} MB)`)
+  // 更新器只认带 SHA-256 的发布，校验文件跟 zip 一起上传
+  const sha = createHash('sha256').update(readFileSync(zipPath)).digest('hex')
+  writeFileSync(zipPath + '.sha256', `${sha}  ${zipName}\n`)
+  console.log(`✓ ${zipPath}.sha256`)
 } else {
   console.log(`· 未生成 zip（手动压缩 ${relDir} 即可）`)
 }

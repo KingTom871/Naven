@@ -7,6 +7,7 @@
 //	NAV-4xxx  音频与素材文件        NAV-5xxx  上传
 //	NAV-6xxx  台词改动              NAV-7xxx  历史记录
 //	NAV-8xxx  打包                  NAV-9xxx  请求与兜底
+//	NAV-95xx  检查更新与自动更新
 package apperr
 
 import "strings"
@@ -75,6 +76,14 @@ const (
 	PakName   Code = "NAV-8006"
 	PakFile   Code = "NAV-8007"
 	PakUnpack Code = "NAV-8008"
+
+	// 更新
+	UpdateCheck    Code = "NAV-9501"
+	UpdateDownload Code = "NAV-9502"
+	UpdateChecksum Code = "NAV-9503"
+	UpdatePackage  Code = "NAV-9504"
+	UpdateInstall  Code = "NAV-9505"
+	UpdateLocation Code = "NAV-9506"
 )
 
 // Detail 是返回给前端的一条错误。

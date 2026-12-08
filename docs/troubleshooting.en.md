@@ -298,6 +298,82 @@ does not hit them; usually the page and the program are out of sync.
 
 ---
 
+## NAV-9501 Update check failed
+
+**Symptom**: the update dialog says GitHub is unreachable, rate-limited, or returned something odd.
+
+**Cause**: github.com / api.github.com is unstable from your network, or the proxy does not work.
+
+**Fix**:
+1. Enter a proxy such as `http://127.0.0.1:7890` in the dialog and click **Retry with proxy**
+2. If Clash or similar already enabled the system proxy, plain **Retry with proxy** uses it
+3. Otherwise click **Open in browser**, download the zip from Releases, and replace the program
+   folder by hand (**keep `work/`**)
+4. Fully offline: start with `--no-update` or set `NAVEN_NO_UPDATE=1`
+
+---
+
+## NAV-9502 Update download failed
+
+**Symptom**: progress stops halfway, or the download never starts.
+
+**Cause**: network drop, unstable proxy, or not enough disk space.
+
+**Fix**: cancel and retry; check free disk space; if it keeps failing, download from Releases manually.
+
+---
+
+## NAV-9503 Update package checksum failed
+
+**Symptom**: the download completes but is rejected and discarded.
+
+**Cause**: the file was corrupted in transit, or the release has no SHA-256.
+
+**Fix**: download again. If it keeps failing, download the zip manually and compare the checksum
+shown on the release page.
+
+---
+
+## NAV-9504 Invalid update package
+
+**Symptom**: the package is incomplete, the version does not match, or it contains unsafe paths.
+
+**Cause**: the release zip is malformed (missing `naven.exe` or `web/index.html`, or `version.json`
+does not match the tag).
+
+**Fix**: download the latest zip from Releases manually. If that also fails, the release itself is
+broken — wait for a fix.
+
+---
+
+## NAV-9505 Update install failed
+
+**Symptom**: on launch Naven reports that files could not be replaced and keeps running the old version.
+
+**Cause**: antivirus or Controlled Folder Access is holding the files, or the disk is full.
+
+**Fix**:
+1. Allow the program folder in your antivirus
+2. Close any Explorer window showing the program folder, then start again
+3. Make sure there is free disk space
+4. As a last resort, unzip the release over the folder by hand (**keep `work/` and settings**)
+
+Old files stay next to the new ones as `*.old-<version>`; delete them once the new version works.
+
+---
+
+## NAV-9506 Auto-update not supported here
+
+**Symptom**: **Install on next launch** is refused.
+
+**Cause**: `naven.exe` is not in the program folder (for example a `dist/` or dev build), so
+self-replacement would modify the wrong place.
+
+**Fix**: put the whole release folder in a normal folder and run the `naven.exe` inside it, or
+replace files manually.
+
+---
+
 ## NAV-9999 Unclassified internal error
 
 **Fix**: restart the program once. If it keeps happening, click **Copy details** and send that text.

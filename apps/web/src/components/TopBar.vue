@@ -15,6 +15,14 @@ const confirmDialog = useConfirm()
 const libOptions = computed(() =>
   (app.data?.libs ?? []).map((l) => ({ label: l.name, value: l.id }))
 )
+
+// 有新版或已排好安装时，版本按钮上点一个圆点
+const updateBadge = computed(() => {
+  const u = app.update
+  if (!u) return false
+  if (u.pending) return true
+  return u.check.available && !u.check.skipped
+})
 const currentId = computed({
   get: () => app.data?.current ?? '',
   set: (v: string) => {
@@ -115,6 +123,16 @@ async function removeLib() {
 
     <button class="icon-btn" :title="t('help.title')" @click="ui.docAnchor = ''; ui.docOpen = true">
       ?
+    </button>
+
+    <button
+      class="icon-btn verbtn"
+      :class="{ 'has-update': updateBadge }"
+      :title="t('update.title')"
+      @click="ui.update = true"
+    >
+      <span class="ver">{{ app.version ? 'v' + app.version : 'v?' }}</span>
+      <i v-if="updateBadge" class="badge" />
     </button>
 
     <n-popover v-if="app.loaded" v-model:show="pickerOpen" trigger="click" placement="bottom-end" :show-arrow="false">

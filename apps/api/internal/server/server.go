@@ -17,6 +17,7 @@ import (
 	"naven/internal/audio"
 	"naven/internal/config"
 	"naven/internal/store"
+	"naven/internal/update"
 )
 
 // Server 持有运行期状态。索引按库缓存，避免每次请求重扫。
@@ -33,13 +34,14 @@ type Server struct {
 
 	tables *tableCache
 	store  *store.Store
+	upd    *update.Manager
 
 	uploadMu sync.Mutex
 	prefs    config.Prefs
 }
 
-// New 加载配置并准备目录。
-func New(p config.Paths) (*Server, error) {
+// New 加载配置并准备目录。upd 负责检查与安装更新，不能为空。
+func New(p config.Paths, upd *update.Manager) (*Server, error) {
 	cfg, err := config.Load(p)
 	if err != nil {
 		return nil, err
@@ -48,8 +50,12 @@ func New(p config.Paths) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	prefs := config.LoadPrefs(p)
+	if prefs.Update != nil {
+		upd.SetProxy(prefs.Update.Proxy)
+	}
 	return &Server{paths: p, cfg: cfg, tables: newTableCache(), store: st,
-		prefs: config.LoadPrefs(p)}, nil
+		prefs: prefs, upd: upd}, nil
 }
 
 // Handler 组装全部路由。
@@ -86,6 +92,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/pak", s.handlePak)
 	mux.HandleFunc("POST /api/pak/unpack", s.handlePakUnpack)
 	mux.HandleFunc("GET /api/backups", s.handleBackups)
+	mux.HandleFunc("GET /api/update/state", s.handleUpdateState)
+	mux.HandleFunc("POST /api/update/check", s.handleUpdateCheck)
+	mux.HandleFunc("POST /api/update/download", s.handleUpdateDownload)
+	mux.HandleFunc("POST /api/update/cancel", s.handleUpdateCancel)
+	mux.HandleFunc("POST /api/update/apply", s.handleUpdateApply)
+	mux.HandleFunc("POST /api/update/skip", s.handleUpdateSkip)
+	mux.HandleFunc("POST /api/update/notice/dismiss", s.handleUpdateNoticeDismiss)
 	mux.Handle("/", s.staticHandler())
 	return withLogging(mux)
 }
@@ -94,10 +107,13 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":      true,
-		"name":    "naven",
-		"version": Version,
-		"root":    s.paths.Root,
+		"ok":        true,
+		"name":      "naven",
+		"version":   Version,
+		"commit":    Commit,
+		"built":     Built,
+		"updatable": s.upd != nil && s.upd.Updatable(),
+		"root":      s.paths.Root,
 	})
 }
 

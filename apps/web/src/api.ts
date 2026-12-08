@@ -118,11 +118,91 @@ export interface Data {
   editStats: { total: number; zh: number; en: number; keys?: string[] }
 }
 
+export interface UpdatePrefs {
+  autoCheck: boolean
+  autoDownload: boolean
+  proxy: string
+}
+
 export interface Prefs {
   theme: 'dark' | 'light'
   layout: 'classic' | 'threeCol' | 'dock'
   primary: string
   lang: 'zh' | 'en'
+  update: UpdatePrefs
+}
+
+export interface UpdateAsset {
+  name: string
+  url: string
+  size: number
+  sha256?: string
+}
+
+export interface UpdateRelease {
+  version: string
+  tag: string
+  name: string
+  notes: string
+  url: string
+  publishedAt: string
+  asset: UpdateAsset
+}
+
+export interface UpdateCheck {
+  at?: string
+  latest?: string
+  available: boolean
+  skipped: boolean
+  release?: UpdateRelease
+  stale?: boolean
+  code?: string
+  error?: string
+  hint?: string
+}
+
+export interface UpdateDownload {
+  state: 'idle' | 'downloading' | 'ready' | 'error'
+  bytes: number
+  total: number
+  code?: string
+  error?: string
+  hint?: string
+}
+
+export interface UpdatePending {
+  version: string
+  sha256: string
+  at: string
+}
+
+export interface UpdateApplied {
+  from: string
+  to: string
+  at: string
+}
+
+export interface UpdateNotice {
+  kind: 'updated' | 'update-failed'
+  version?: string
+  at: string
+  message?: string
+}
+
+/** /api/update/* 的统一状态。 */
+export interface UpdateState {
+  ok: boolean
+  current: string
+  commit: string
+  built: string
+  updatable: boolean
+  prefs: UpdatePrefs
+  mirror: string
+  check: UpdateCheck
+  download: UpdateDownload
+  pending: UpdatePending | null
+  lastApplied: UpdateApplied | null
+  notice: UpdateNotice | null
 }
 
 export interface Upload {
@@ -216,7 +296,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  health: () => request<{ version: string; root: string }>('/api/health'),
+  health: () => request<{ version: string; commit: string; built: string; updatable: boolean; root: string }>('/api/health'),
   data: () => request<Data>('/api/data'),
   prefs: () => request<{ prefs: Prefs }>('/api/prefs'),
   savePrefs: (patch: Partial<Prefs>) => request<{ prefs: Prefs }>('/api/prefs', json(patch)),
@@ -266,7 +346,16 @@ export const api = {
   setCsv: (payload: Record<string, unknown>) => request('/api/csv/set', json(payload)),
 
   pack: (opts: PackOptions) => request<PackResult>('/api/pak', json(opts)),
-  unpackPak: (path: string) => request<UnpackResult>('/api/pak/unpack', json({ path }))
+  unpackPak: (path: string) => request<UnpackResult>('/api/pak/unpack', json({ path })),
+
+  updateState: () => request<UpdateState>('/api/update/state'),
+  checkUpdate: (opts: { force?: boolean; proxy?: string } = {}) =>
+    request<UpdateState>('/api/update/check', json(opts)),
+  downloadUpdate: () => request<UpdateState>('/api/update/download', json({})),
+  cancelUpdate: () => request<UpdateState>('/api/update/cancel', json({})),
+  applyUpdate: () => request<UpdateState>('/api/update/apply', json({})),
+  skipUpdate: (version: string) => request<UpdateState>('/api/update/skip', json({ version })),
+  dismissUpdateNotice: () => request<UpdateState>('/api/update/notice/dismiss', json({}))
 }
 
 export interface WritebackResult {

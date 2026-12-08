@@ -14,6 +14,7 @@ import (
 
 	"naven/internal/config"
 	"naven/internal/server"
+	"naven/internal/update"
 )
 
 func main() {
@@ -21,6 +22,7 @@ func main() {
 	host := flag.String("host", "127.0.0.1", "监听地址（默认仅本机）")
 	noBrowser := flag.Bool("no-browser", false, "启动后不自动打开浏览器")
 	rootFlag := flag.String("root", "", "数据根目录（默认自动判断）")
+	noUpdate := flag.Bool("no-update", false, "不检查也不安装更新")
 	flag.Parse()
 
 	root := *rootFlag
@@ -33,7 +35,32 @@ func main() {
 		os.Exit(1)
 	}
 
-	srv, err := server.New(paths)
+	// 更新模块只动程序目录里的程序文件；work 和文档目录的配置不会被碰。
+	upd, err := update.New(update.Options{
+		Root:    paths.Root,
+		Dir:     paths.Update,
+		Current: server.Version,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "初始化更新模块失败：%v\n", err)
+		os.Exit(1)
+	}
+
+	// 离线/内网机器可以用参数或环境变量彻底关掉更新
+	if !*noUpdate && os.Getenv("NAVEN_NO_UPDATE") == "" {
+		applied, err := upd.ApplyPending()
+		if err != nil {
+			// 更新失败不能拦住程序启动，记下来继续用旧版本
+			log.Printf("自动更新失败：%v", err)
+		}
+		if applied {
+			fmt.Println("更新已安装，正在启动新版本…")
+			return
+		}
+		upd.CleanupAfterStart()
+	}
+
+	srv, err := server.New(paths, upd)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "读取配置失败：%v\n", err)
 		os.Exit(1)

@@ -1,10 +1,24 @@
 import { defineStore } from 'pinia'
-import { api, type Data, type Family, type PakInfo, type PackOptions, type Prefs, type Slot, type Upload } from './api'
+import {
+  api,
+  type Data,
+  type Family,
+  type PakInfo,
+  type PackOptions,
+  type Prefs,
+  type Slot,
+  type UpdatePrefs,
+  type UpdateState,
+  type Upload
+} from './api'
 import { buildPlan, modeOf, MODE_TONE, type Mode, type Tone } from './plan'
 import { i18n } from './i18n'
 import { reportError } from './errors'
 
 export type { Tone }
+
+// 下载进度轮询的定时器；模块级，避免多个弹窗各开一个
+let updateTimer: number | null = null
 
 export const useApp = defineStore('app', {
   state: () => ({
@@ -22,8 +36,12 @@ export const useApp = defineStore('app', {
       theme: 'dark',
       layout: 'classic',
       primary: '#7C8CF8',
-      lang: 'zh'
+      lang: 'zh',
+      update: { autoCheck: true, autoDownload: true, proxy: '' }
     } as Prefs,
+
+    version: '',
+    update: null as UpdateState | null,
 
     loaded: false,
     panel: true,
@@ -76,6 +94,111 @@ export const useApp = defineStore('app', {
       this.prefs = res.prefs
       await this.load()
       this.loaded = true
+      // 更新检查可能要在网络上等很久，不能挡住首屏
+      void this.initUpdate()
+    },
+
+    // 更新不是主流程：任何失败都只影响更新弹窗，不打扰正常使用
+    async initUpdate() {
+      try {
+        const st = await api.updateState()
+        this.update = st
+        this.version = st.current
+
+        const notice = st.notice
+        if (notice) {
+          if (notice.kind === 'updated') {
+            this.notify(i18n.global.t('update.installed', { v: notice.version ?? st.current }))
+          } else {
+            this.notify(`${i18n.global.t('update.failed')}：${notice.message ?? ''}`, 'error')
+          }
+          try {
+            this.update = await api.dismissUpdateNotice()
+          } catch {
+            // 删不掉提示不影响使用
+          }
+        }
+
+        if (st.prefs?.autoCheck) await this.checkUpdates(false).catch(() => {})
+      } catch {
+        // 后端更新模块不可用时静默跳过
+      }
+    },
+
+    async refreshUpdate() {
+      const st = await api.updateState()
+      this.update = st
+      this.version = st.current
+      return st
+    },
+
+    async checkUpdates(force = false, proxy?: string) {
+      const st = await api.checkUpdate({ force, proxy })
+      this.update = st
+      this.version = st.current
+      // 自动下载：只在新版本还没开始下载时触发
+      if (
+        st.updatable &&
+        st.check.available &&
+        !st.check.skipped &&
+        st.prefs.autoDownload &&
+        st.download.state === 'idle' &&
+        !st.pending
+      ) {
+        await this.startUpdateDownload().catch(() => {})
+      }
+      return st
+    },
+
+    async startUpdateDownload() {
+      const st = await api.downloadUpdate()
+      this.update = st
+      this.pollUpdate()
+      return st
+    },
+
+    pollUpdate() {
+      if (updateTimer !== null) return
+      updateTimer = window.setInterval(async () => {
+        try {
+          const st = await api.updateState()
+          this.update = st
+          this.version = st.current
+          if (st.download.state !== 'downloading' && updateTimer !== null) {
+            window.clearInterval(updateTimer)
+            updateTimer = null
+          }
+        } catch {
+          // 轮询失败不弹错，下一轮再试
+        }
+      }, 1000)
+    },
+
+    async cancelUpdate() {
+      const st = await api.cancelUpdate()
+      this.update = st
+    },
+
+    async applyUpdate() {
+      const st = await api.applyUpdate()
+      this.update = st
+      this.version = st.current
+      return st
+    },
+
+    async skipUpdate(version: string) {
+      const st = await api.skipUpdate(version)
+      this.update = st
+      return st
+    },
+
+    async saveUpdatePrefs(patch: Partial<UpdatePrefs>) {
+      const cur = this.update?.prefs ?? this.prefs.update
+      const next: UpdatePrefs = { ...cur, ...patch }
+      const res = await api.savePrefs({ update: next })
+      this.prefs = res.prefs
+      if (this.update) this.update = { ...this.update, prefs: next }
+      return next
     },
 
     async load() {

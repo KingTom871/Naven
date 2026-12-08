@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"naven/internal/apperr"
 	"naven/internal/config"
@@ -23,6 +24,20 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "请求格式不对"))
 		return
 	}
+	// 更新偏好整段替换，前端每次都会带上完整对象
+	if body.Update != nil {
+		up := *body.Update
+		up.Proxy = strings.TrimSpace(up.Proxy)
+		if up.Proxy != "" {
+			if err := validateProxy(up.Proxy); err != nil {
+				fail(w, http.StatusBadRequest, apperr.New(apperr.BadRequest, "代理地址格式不对").
+					WithHint("例如 http://127.0.0.1:7890").WithTech(err.Error()))
+				return
+			}
+		}
+		body.Update = &up
+	}
+
 	s.mu.Lock()
 	prefs := s.prefs
 	if body.Theme == "dark" || body.Theme == "light" {
@@ -37,6 +52,12 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Lang == "zh" || body.Lang == "en" {
 		prefs.Lang = body.Lang
+	}
+	if body.Update != nil {
+		prefs.Update = body.Update
+	}
+	if prefs.Update == nil {
+		prefs.Update = config.DefaultUpdatePrefs()
 	}
 	s.prefs = prefs
 	err := config.SavePrefs(s.paths, prefs)
@@ -55,6 +76,7 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.mu.Unlock()
+	s.upd.SetProxy(prefs.Update.Proxy)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, apperr.New(apperr.PrefsWrite, "保存失败").WithHint("检查配置目录是否可写").WithTech(err.Error()))
 		return

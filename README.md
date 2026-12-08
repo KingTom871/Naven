@@ -8,7 +8,8 @@
 
 它做的事：读目录、按族分组、勾选、拖入素材、覆盖文件、记好备份、能还原，顺带能看和改台词表。
 
-只在本机跑，不联网，不上传任何东西。
+只在本机跑，不上传任何东西。除了可关闭的更新检查，不联网——检查只读取 GitHub 上的公开
+Release 信息，不带任何本地数据。
 
 English: [README.en.md](README.en.md)
 
@@ -70,6 +71,21 @@ pak 内的路径是 `ReadyOrNot/Content/VO_PC/<目录名>/<文件>.ogg`，`<目�
 「解包 .pak」只做一件事：把 pak 拆回目录。默认解到 pak 旁边的同名目录，重名会加 `-unpacked`
 后缀，不覆盖已有文件，也不导入素材库。看别人 pak 里有什么用。
 
+## 检查更新
+
+顶栏右侧的版本号（`v0.1.0`）就是入口，有新版时上面会带一个小圆点。
+
+- 启动时自动检查（可在弹窗里关掉），发现新版自动下载
+- 下载完点「安排安装」，**下次启动程序时**才替换文件，当前这次照常用
+- 安装只换 `naven.exe`、`web/`、`assets/`、`docs/`、`tools/`，`work/` 和 `文档\Naven` 不碰
+- 更新包带 SHA-256，校验不过不会安装；替换失败会退回去，程序照常启动
+
+国内直连 GitHub 经常不通。更新窗口里可以填代理（例如 `http://127.0.0.1:7890`），
+再点「开启代理重试」；用 Clash 之类开了系统代理的，直接点重试就会走系统代理。
+还不行就去 Releases 页面手动下载 zip 覆盖。
+
+完全离线可以加 `--no-update` 启动，或设环境变量 `NAVEN_NO_UPDATE=1`。
+
 ## 文件在哪
 
 | 内容 | 位置 |
@@ -102,7 +118,7 @@ pak 内的路径是 `ReadyOrNot/Content/VO_PC/<目录名>/<文件>.ogg`，`<目�
 | 深浅主题、主色 | ✔ | 圆形揭示切换 |
 | 中英界面 | ✔ | 帮助文档也有两份 |
 | 错误码与帮助 | ✔ | NAV-xxxx，可复制报告 |
-| 检查更新 | × | 计划 0.3 |
+| 检查更新 | ✔ | 自动检查/下载，下次启动安装，可关 |
 
 ## 出错了
 
@@ -127,7 +143,8 @@ dist/web/          前端
 dist/assets/       blank.ogg
 dist/docs/         帮助文档
 dist/tools/        repak.exe 等打包工具
-release/           只含上面这些的发布目录和 zip
+dist/version.json  版本、commit、构建时间
+release/           只含上面这些的发布目录和 zip（zip 旁带 .sha256）
 ```
 
 只跑后端：
@@ -145,6 +162,7 @@ apps/api/           Go 后端
   internal/dialogue/台词表解析与写回
   internal/store/   SQLite
   internal/server/  HTTP 接口
+  internal/update/  检查更新与自动更新
   internal/apperr/  错误码
 apps/web/           Vue 3 + Naive UI
 assets/             blank.ogg

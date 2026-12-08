@@ -199,6 +199,39 @@ const zh = {
     docNewTab: '在新窗口打开'
   },
 
+  update: {
+    title: '检查更新',
+    current: '当前版本',
+    latest: '最新版本',
+    check: '检查更新',
+    checking: '正在检查…',
+    upToDate: '已是最新版本',
+    available: '发现新版本 {v}',
+    skipped: '已跳过 {v}',
+    noNotes: '这个版本没有写发行说明',
+    download: '下载更新',
+    downloading: '正在下载 {n}%',
+    cancel: '取消下载',
+    ready: '更新已下载完成',
+    apply: '安排安装（下次启动生效）',
+    pending: '已安排安装 {v}，重启程序后生效',
+    skip: '跳过这个版本',
+    openRelease: '在浏览器打开',
+    errorTitle: '更新出错',
+    retryProxy: '开启代理重试',
+    proxyLabel: '代理',
+    proxyHint: '例如 http://127.0.0.1:7890；留空用系统代理或直连',
+    mirror: '网盘下载',
+    autoCheck: '自动检查更新',
+    autoDownload: '自动下载更新',
+    failed: '更新失败',
+    installed: '已更新到 {v}',
+    installHint: '安装只替换程序文件，work 目录和配置不受影响',
+    copy: '复制详情',
+    copied: '已复制',
+    notUpdatable: '当前是开发/绿色运行方式，自动安装被禁用；请手动下载覆盖'
+  },
+
   common: { cancel: '取消', ok: '确定', close: '关闭', apply: '应用', none: '—' }
 }
 
@@ -399,6 +432,39 @@ const en: typeof zh = {
     copied: 'Copied',
     doc: 'Troubleshooting',
     docNewTab: 'Open in new tab'
+  },
+
+  update: {
+    title: 'Check for updates',
+    current: 'Current',
+    latest: 'Latest',
+    check: 'Check now',
+    checking: 'Checking…',
+    upToDate: 'You are up to date',
+    available: 'Version {v} is available',
+    skipped: 'Version {v} skipped',
+    noNotes: 'No release notes for this version',
+    download: 'Download',
+    downloading: 'Downloading {n}%',
+    cancel: 'Cancel download',
+    ready: 'Update downloaded',
+    apply: 'Install on next launch',
+    pending: 'Version {v} will be installed on next launch',
+    skip: 'Skip this version',
+    openRelease: 'Open in browser',
+    errorTitle: 'Update error',
+    retryProxy: 'Retry with proxy',
+    proxyLabel: 'Proxy',
+    proxyHint: 'e.g. http://127.0.0.1:7890; empty uses the system proxy or a direct connection',
+    mirror: 'Mirror download',
+    autoCheck: 'Check automatically',
+    autoDownload: 'Download automatically',
+    failed: 'Update failed',
+    installed: 'Updated to {v}',
+    installHint: 'Only program files are replaced; the work folder and settings are untouched',
+    copy: 'Copy details',
+    copied: 'Copied',
+    notUpdatable: 'Running from a dev/folder layout — auto-install is disabled; download and replace manually'
   },
 
   common: { cancel: 'Cancel', ok: 'OK', close: 'Close', apply: 'Apply', none: '—' }

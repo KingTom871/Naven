@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm ci
+
+      - name: Test backend
+        working-directory: apps/api
+        run: go test ./...
+
+      - name: Typecheck web
+        working-directory: apps/web
+        run: npm run typecheck
+
+      # 版本号来自 tag；和 package.json 对不上会直接失败
+      - name: Build
+        run: node scripts/build.mjs
+        env:
+          NAVEN_VERSION: ${{ github.ref_name }}
+
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          $zip = "release/naven-$ver-windows-amd64.zip"
+          $sha = "$zip.sha256"
+          if (-not (Test-Path $zip)) { throw "missing $zip" }
+          if (-not (Test-Path $sha)) { throw "missing $sha" }
+          gh release create $tag $zip $sha --title "Naven $ver" --generate-notes --verify-tag

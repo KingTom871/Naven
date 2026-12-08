@@ -22,6 +22,7 @@ import CsvModal from './components/CsvModal.vue'
 import WritebackModal from './components/WritebackModal.vue'
 import PakModal from './components/PakModal.vue'
 import UnpackModal from './components/UnpackModal.vue'
+import UpdateModal from './components/UpdateModal.vue'
 import ErrorHost from './components/ErrorHost.vue'
 import DocsModal from './components/DocsModal.vue'
 import { reportError } from './errors'
@@ -122,6 +123,7 @@ watch(
         <WritebackModal />
         <PakModal />
         <UnpackModal />
+        <UpdateModal />
         <Transition name="toast">
           <div v-if="app.toast" class="toast" :class="app.toastKind">{{ app.toast }}</div>
         </Transition>
