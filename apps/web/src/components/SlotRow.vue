@@ -15,6 +15,18 @@ const { t } = useI18n()
 const selected = computed(() => app.selected.has(props.slot.key))
 const tone = computed(() => app.overrides.get(props.slot.key) ?? null)
 
+// mark 里记着上次处理成什么：material/blank 是真动过，keep 只是标记看过
+const action = computed(() => props.slot.mark?.action ?? '')
+const changed = computed(() => action.value === 'material' || action.value === 'blank')
+const blanked = computed(() => action.value === 'blank')
+const markTitle = computed(() =>
+  action.value === 'material'
+    ? t('sum.replace')
+    : action.value === 'blank'
+      ? t('sum.blank')
+      : t('sum.keep')
+)
+
 const playing = ref(false)
 const audio = new Audio()
 audio.addEventListener('ended', () => (playing.value = false))
@@ -62,7 +74,7 @@ const cancel = () => (editing.value = '')
 <template>
   <div
     class="slot"
-    :class="{ on: selected }"
+    :class="{ on: selected, changed, blanked }"
     :title="slot.ctx && !ctxVaries ? slot.ctx : ''"
     @click="app.toggleSlot(slot.key)"
   >
@@ -73,7 +85,7 @@ const cancel = () => (editing.value = '')
     </n-button>
     <span class="dur">{{ slot.seconds.toFixed(2) }}s</span>
     <span class="markcell">
-      <span v-if="slot.mark" class="mark-chip" :class="slot.mark.action">
+      <span v-if="slot.mark" class="mark-chip" :class="slot.mark.action" :title="markTitle">
         {{ slot.mark.action === 'material' ? '✓' : slot.mark.action === 'blank' ? '∅' : '=' }}
       </span>
     </span>
