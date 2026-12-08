@@ -86,7 +86,7 @@ overwritten and nothing is imported into the library.
 
 ## Update check
 
-The version button (`v0.1.0`) in the header opens it; a small dot appears when a newer release exists.
+The version button (`v0.2.0`) in the header opens it; a small dot appears when a newer release exists.
 
 - Checks automatically on launch (can be turned off in the dialog) and downloads in the background
 - Click **Install on next launch**; files are replaced the **next time you start Naven**
@@ -118,7 +118,8 @@ Windows Security's "Controlled folder access" blocking `naven.exe` — allow it 
 
 ## Status
 
-`0.1.0`, first usable release. Rows marked × are later work.
+`0.2.0`. Adds update checks and install-on-next-launch, the Documents data folder, and the
+full-screen onboarding tour. Rows marked × are later work.
 
 | Capability | Status | Notes |
 | --- | --- | --- |
