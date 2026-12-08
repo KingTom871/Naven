@@ -24,6 +24,9 @@ which reads public GitHub Release metadata and sends no local data.
 4. Drop `.ogg` files into the material panel; their order is the assignment order
 5. Pick a mode, click **Replace & write**, confirm
 
+The first launch walks through a full-screen tour. It does not show again once finished, and
+**Replay the tour** in Help brings it back.
+
 Replacement **overwrites the source files** — no copies. Before the first replacement of a
 file its original audio is backed up to `Documents\Naven\work\backups\<library>\audio\`, and the
 whole batch can be reverted from the history panel.
@@ -108,11 +111,10 @@ Documents, so replacing or deleting the program never loses them.
 | Settings (libraries, theme, layout, language, updates) | `Documents\Naven\config.json`, `prefs.json` |
 | Database, cache, uploads, backups, manifests, exported paks | `Documents\Naven\work\` |
 
-The data folder defaults to `Documents\Naven`. If Documents is not writable — antivirus
-"controlled folder access" often causes this — it falls back to `%AppData%\Naven`, then
-`%LocalAppData%\Naven`, never to the program folder. A `work\` left by 0.1.0 is moved into the
-data folder on first launch; if that fails it keeps using the old spot and prints a warning.
-Set `NAVEN_DATA` to override the data folder.
+The data folder is always `Documents\Naven` and is created automatically when missing
+(including `Documents`). Naven does not fall back to `%AppData%`, the program folder or anywhere
+else. If creation fails, startup prints the full path and the system error; the usual cause is
+Windows Security's "Controlled folder access" blocking `naven.exe` — allow it there.
 
 ## Status
 
@@ -130,6 +132,7 @@ Set `NAVEN_DATA` to override the data folder.
 | Three layouts | ✔ | classic / three-column / bottom dock |
 | Light and dark theme | ✔ | circular reveal transition |
 | Chinese and English UI | ✔ | help docs too |
+| Onboarding tour | ✔ | full screen on first launch, replay from Help |
 | Error codes and help | ✔ | NAV-xxxx, copyable report |
 | Update check | ✔ | auto check/download, install on next launch, opt-out |
 
@@ -161,8 +164,8 @@ dist/version.json  version, commit, build time
 release/           clean folder and zip (with a .sha256 next to the zip)
 ```
 
-Runtime data goes to `Documents\Naven`; `dist/` no longer gets a `work` folder. On first launch,
-an existing `work\` is moved there automatically.
+Runtime data goes to `Documents\Naven` (created automatically when missing); `dist/` no longer
+gets a `work` folder.
 
 Backend only:
 

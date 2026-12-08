@@ -80,7 +80,7 @@ async function removeLib() {
       </div>
     </div>
 
-    <div class="libbar">
+    <div class="libbar" data-tour="lib">
       <span class="muted" style="font-size: 11px">{{ t('lib.label') }}</span>
       <n-select
         v-model:value="currentId"
@@ -95,13 +95,13 @@ async function removeLib() {
 
     <div class="grow" />
 
-    <div class="chips">
+    <div class="chips" data-tour="stats">
       <span class="chip">{{ t('sum.files') }} <b>{{ app.totals?.files ?? 0 }}</b></span>
       <span class="chip">{{ t('sum.families') }} <b>{{ app.totals?.families ?? 0 }}</b></span>
       <span class="chip">{{ t('stats.done') }} <b>{{ app.totals?.done ?? 0 }}</b></span>
     </div>
 
-    <div class="seg layouts" :title="t('layout.label')">
+    <div class="seg layouts" data-tour="layout" :title="t('layout.label')">
       <button
         v-for="l in layouts"
         :key="l.key"
@@ -116,17 +116,18 @@ async function removeLib() {
       {{ app.prefs.lang === 'zh' ? 'EN' : '中' }}
     </button>
 
-    <button class="icon-btn sun" :title="app.prefs.theme" @click="toggleTheme">
+    <button class="icon-btn sun" data-tour="theme" :title="app.prefs.theme" @click="toggleTheme">
       <span v-if="app.prefs.theme === 'dark'">☾</span>
       <span v-else>☀</span>
     </button>
 
-    <button class="icon-btn" :title="t('help.title')" @click="ui.docAnchor = ''; ui.docOpen = true">
+    <button class="icon-btn" data-tour="help" :title="t('help.title')" @click="ui.docAnchor = ''; ui.docOpen = true">
       ?
     </button>
 
     <button
       class="icon-btn verbtn"
+      data-tour="version"
       :class="{ 'has-update': updateBadge }"
       :title="t('update.title')"
       @click="ui.update = true"

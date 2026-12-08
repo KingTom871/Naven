@@ -23,6 +23,7 @@ import WritebackModal from './components/WritebackModal.vue'
 import PakModal from './components/PakModal.vue'
 import UnpackModal from './components/UnpackModal.vue'
 import UpdateModal from './components/UpdateModal.vue'
+import TourOverlay from './components/TourOverlay.vue'
 import ErrorHost from './components/ErrorHost.vue'
 import DocsModal from './components/DocsModal.vue'
 import { reportError } from './errors'
@@ -59,6 +60,10 @@ onMounted(async () => {
   }
   locale.value = app.prefs.lang
   applyCssVars(app.prefs.theme, app.prefs.primary)
+  // 第一次打开（或配置里还没记过）时自动走一遍新手引导
+  if (!app.prefs.tourSeen) {
+    window.setTimeout(() => app.startTour(), 600)
+  }
 })
 
 onUnmounted(() => mq.removeEventListener('change', syncNarrow))
@@ -124,6 +129,7 @@ watch(
         <PakModal />
         <UnpackModal />
         <UpdateModal />
+        <TourOverlay />
         <Transition name="toast">
           <div v-if="app.toast" class="toast" :class="app.toastKind">{{ app.toast }}</div>
         </Transition>

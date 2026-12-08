@@ -60,6 +60,8 @@ type Prefs struct {
 	Primary string       `json:"primary"` // 主色
 	Lang    string       `json:"lang"`    // zh | en
 	Update  *UpdatePrefs `json:"update,omitempty"`
+	// TourSeen 为 true 表示看过新手引导；放在这里就是为了跟人走，不跟程序目录走。
+	TourSeen bool `json:"tourSeen"`
 }
 
 func DefaultPrefs() Prefs {

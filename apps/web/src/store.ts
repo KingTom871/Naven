@@ -37,11 +37,16 @@ export const useApp = defineStore('app', {
       layout: 'classic',
       primary: '#7C8CF8',
       lang: 'zh',
-      update: { autoCheck: true, autoDownload: true, proxy: '' }
+      update: { autoCheck: true, autoDownload: true, proxy: '' },
+      tourSeen: false
     } as Prefs,
 
     version: '',
     update: null as UpdateState | null,
+
+    tourActive: false,
+    tourStep: 0,
+    tourSavedLayout: '' as Prefs['layout'] | '',
 
     loaded: false,
     panel: true,
@@ -199,6 +204,32 @@ export const useApp = defineStore('app', {
       this.prefs = res.prefs
       if (this.update) this.update = { ...this.update, prefs: next }
       return next
+    },
+
+    // 引导期间临时切回经典布局，让所有侧栏区块都露出来；结束后恢复，不写进配置。
+    startTour() {
+      if (this.tourActive) return
+      this.tourSavedLayout = this.prefs.layout
+      this.prefs.layout = 'classic'
+      this.panel = true
+      this.tourStep = 0
+      this.tourActive = true
+    },
+
+    async endTour(seen = true) {
+      if (!this.tourActive) return
+      this.tourActive = false
+      if (this.tourSavedLayout) {
+        this.prefs.layout = this.tourSavedLayout
+        this.tourSavedLayout = ''
+      }
+      if (!seen || this.prefs.tourSeen) return
+      this.prefs.tourSeen = true
+      try {
+        await api.savePrefs({ tourSeen: true })
+      } catch {
+        // 记不住就下次再展示一次，不影响使用
+      }
     },
 
     async load() {

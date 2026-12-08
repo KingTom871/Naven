@@ -131,6 +131,11 @@ watch(
 function openExternal() {
   window.open(src.value, '_blank')
 }
+
+function replayTour() {
+  ui.docOpen = false
+  app.startTour()
+}
 </script>
 
 <template>
@@ -168,6 +173,7 @@ function openExternal() {
         <span class="muted" style="font-size: 11px">{{ t('help.count', { n: headings.length }) }}</span>
         <div class="grow" />
         <n-button size="small" quaternary @click="openExternal">{{ t('error.docNewTab') }}</n-button>
+        <n-button size="small" quaternary @click="replayTour">{{ t('help.replayTour') }}</n-button>
         <n-button size="small" @click="ui.docOpen = false">{{ t('common.close') }}</n-button>
       </div>
     </template>

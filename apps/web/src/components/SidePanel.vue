@@ -147,7 +147,7 @@ function openWriteback() {
 </script>
 
 <template>
-  <aside class="side" :class="{ docked, tabbed }">
+  <aside class="side" :class="{ docked, tabbed }" data-tour="panel">
     <div v-if="tabbed" class="dock-tabs">
       <button
         v-for="tab in tabs"
@@ -170,7 +170,7 @@ function openWriteback() {
     </div>
 
     <div class="side-scroll" v-show="!tabbed">
-      <div v-if="has('mode')" class="card">
+      <div v-if="has('mode')" class="card" data-tour="mode">
         <h3>{{ t('mode.title') }} <span class="muted">{{ app.selected.size || '' }}</span></h3>
         <div class="mode-grid">
           <button
@@ -191,7 +191,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div v-if="has('materials')" class="card">
+      <div v-if="has('materials')" class="card" data-tour="materials">
         <h3>{{ t('mat.title') }} <span class="muted">{{ app.materials.length || '' }}</span></h3>
         <div
           class="drop"
@@ -223,7 +223,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div v-if="has('summary')" class="card">
+      <div v-if="has('summary')" class="card" data-tour="summary">
         <h3>{{ t('sum.title') }}</h3>
         <div v-if="!plan.total" class="muted" style="font-size: 11px">{{ t('sum.none') }}</div>
         <div v-else class="chips">
@@ -235,7 +235,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div v-if="has('csv')" class="card">
+      <div v-if="has('csv')" class="card" data-tour="csv">
         <h3>{{ t('csv.title') }}</h3>
         <div v-for="which in (['zh', 'en'] as const)" :key="which">
           <div v-if="app.csv[which]" class="csvcard" :class="{ bad: !app.csv[which].ok }">
@@ -276,7 +276,7 @@ function openWriteback() {
         </div>
       </div>
 
-      <div v-if="has('history')" class="card">
+      <div v-if="has('history')" class="card" data-tour="history">
         <h3>{{ t('hist.title') }} <span class="muted">{{ app.history.count || '' }}</span></h3>
         <div v-if="!app.history.builds?.length" class="muted" style="font-size: 11px">
           {{ t('hist.empty') }}
@@ -297,7 +297,7 @@ function openWriteback() {
           </div>
         </div>
       </div>
-      <div v-if="has('pak')" class="card">
+      <div v-if="has('pak')" class="card" data-tour="pak">
         <h3>{{ t('pak.title') }}</h3>
         <div class="muted" style="font-size: 11px">{{ t('pak.hint') }}</div>
         <div style="margin-top: 8px; display: flex; gap: 6px">
@@ -389,7 +389,7 @@ function openWriteback() {
       </div>
     </div>
 
-    <div v-if="!tabbed && has('build')" class="buildbar">
+    <div v-if="!tabbed && has('build')" class="buildbar" data-tour="build">
       <n-button
         type="primary"
         block

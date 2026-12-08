@@ -28,7 +28,7 @@ watch(
 </script>
 
 <template>
-  <div class="toolbar">
+  <div class="toolbar" data-tour="search">
     <n-input v-model:value="local" :placeholder="t('search')" size="small" clearable class="search" />
 
     <div class="seg tags">

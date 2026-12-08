@@ -188,7 +188,8 @@ const zh = {
     notFound: '没找到「{q}」相关的内容',
     missTip: '试试错误码（NAV-2001）或更短的关键词（权限 / 台词表 / pak）',
     jumped: '已定位到 {name}',
-    count: '共 {n} 个条目'
+    count: '共 {n} 个条目',
+    replayTour: '再看一遍新手引导'
   },
 
   error: {
@@ -230,6 +231,70 @@ const zh = {
     copy: '复制详情',
     copied: '已复制',
     notUpdatable: '当前是开发/绿色运行方式，自动安装被禁用；请手动下载覆盖'
+  },
+
+  tour: {
+    progress: '第 {n} / {total} 步',
+    skip: '跳过',
+    prev: '上一步',
+    next: '下一步',
+    start: '开始使用',
+    welcome: {
+      title: '欢迎使用 Naven',
+      body: '这是给 Ready or Not 换语音的本地工具：扫描语音目录、按族挑选、拖入素材、替换、改台词、导 pak。下面用一分钟把界面走一遍。'
+    },
+    library: {
+      title: '先选一个语音目录',
+      body: '顶部这里添加或切换素材库。程序会扫描目录里的 .ogg，按文件名分成族；换库不会影响已经做过的修改。'
+    },
+    version: {
+      title: '版本与更新',
+      body: '这个按钮显示当前版本。有新版会亮一个圆点：可以自动检查、自动下载，安装会在下次启动时进行。'
+    },
+    stats: {
+      title: '一眼看清进度',
+      body: '文件数、族数、已处理数。替换过的文件会计入「已处理」，原样保留的不算。'
+    },
+    search: {
+      title: '搜索与筛选',
+      body: '可以搜族名、文件名、中英台词；标签按钮按 CALL / RESPONSE 过滤。还能只看已选、隐藏已处理，或一次全选当前结果。'
+    },
+    list: {
+      title: '列表按族分组',
+      body: '点族名展开，族右边的勾选整族生效。每个文件一行，前面的勾选框决定这次处理哪些。'
+    },
+    mode: {
+      title: '处理模式',
+      body: '模式是选中项动作的汇总：全部替换 / 全部留白 / 全部保留；手动改一行就变成「自定义」。'
+    },
+    materials: {
+      title: '素材池',
+      body: '把 .ogg 拖进来（或点加号选择）。列表顺序就是分配顺序，不够会循环使用；可以试听、上下移动、删除。'
+    },
+    build: {
+      title: '确认并写入',
+      body: '右下角显示这次要处理多少文件，点「替换并写入」后还会再确认一次。第一次改某个文件前会自动备份原音频。'
+    },
+    csv: {
+      title: '台词表',
+      body: '这里显示中英台词表的读取情况。点列表里的台词可以直接改，改完「同步到 CSV」才会写回文件；写回前会预演并备份。'
+    },
+    history: {
+      title: '修改历史',
+      body: '每次替换都会记一条。可以按批次还原音频，或只删记录；还原会逐字节校验，不会碰后来改过的内容。'
+    },
+    pak: {
+      title: '导出与解包 .pak',
+      body: '改完可以导出成游戏能读的 .pak（默认只打改动过的）；也能把别人的 pak 解开看看里面是什么。'
+    },
+    settings: {
+      title: '布局、主题与语言',
+      body: '三种布局、深浅主题和主色、中英界面都在顶栏切换。右边的「?」是帮助与排查，可以按错误码搜索。'
+    },
+    done: {
+      title: '可以开始了',
+      body: '数据（数据库、备份、pak）都在「文档\\Naven」，程序目录只有软件本体；换新版本不会丢。随时能在帮助里点「再看一遍」重看这个引导。'
+    }
   },
 
   common: { cancel: '取消', ok: '确定', close: '关闭', apply: '应用', none: '—' }
@@ -423,7 +488,8 @@ const en: typeof zh = {
     notFound: 'Nothing found for "{q}"',
     missTip: 'Try an error code (NAV-2001) or a shorter keyword (permission / CSV / pak)',
     jumped: 'Jumped to {name}',
-    count: '{n} entries'
+    count: '{n} entries',
+    replayTour: 'Replay the tour'
   },
 
   error: {
@@ -465,6 +531,70 @@ const en: typeof zh = {
     copy: 'Copy details',
     copied: 'Copied',
     notUpdatable: 'Running from a dev/folder layout — auto-install is disabled; download and replace manually'
+  },
+
+  tour: {
+    progress: 'Step {n} of {total}',
+    skip: 'Skip',
+    prev: 'Back',
+    next: 'Next',
+    start: 'Get started',
+    welcome: {
+      title: 'Welcome to Naven',
+      body: 'A local tool for replacing voice lines in Ready or Not: scan a voice folder, pick families, drop in material, replace, edit subtitles, export a pak. Here is a one-minute tour.'
+    },
+    library: {
+      title: 'Pick a voice folder',
+      body: 'Add or switch libraries here. Naven scans .ogg files and groups them into families by file name; switching libraries keeps your edits.'
+    },
+    version: {
+      title: 'Version and updates',
+      body: 'This button shows the current version. A dot means a newer release exists: check and download automatically, then install on the next launch.'
+    },
+    stats: {
+      title: 'Progress at a glance',
+      body: 'Files, families and how many were already handled. Replaced files count as handled; files left as-is do not.'
+    },
+    search: {
+      title: 'Search and filters',
+      body: 'Search family names, file names or subtitles; the tag buttons filter CALL / RESPONSE. You can also show only selected, hide handled, or select everything shown.'
+    },
+    list: {
+      title: 'Grouped by family',
+      body: 'Click a family to expand it; the checkbox on the right selects the whole family. Each row is one file, and its checkbox decides whether this run touches it.'
+    },
+    mode: {
+      title: 'Handling mode',
+      body: 'A mode is the summary of what the selected files should do: replace all / blank all / keep all. Change one row manually and it becomes "custom".'
+    },
+    materials: {
+      title: 'Material pool',
+      body: 'Drop .ogg files here (or click the plus). The order is the assignment order and the list loops when it runs out; preview, reorder and remove freely.'
+    },
+    build: {
+      title: 'Confirm and write',
+      body: 'The bottom bar shows how many files this run will handle; "Replace & write" asks once more. The first change to any file backs up its original audio.'
+    },
+    csv: {
+      title: 'Subtitle tables',
+      body: 'This card shows how the Chinese/English tables were read. Click a line in the list to edit it; nothing is written back until "Sync to CSV", which previews and backs up first.'
+    },
+    history: {
+      title: 'History',
+      body: 'Every replacement is recorded. Restore a batch or just remove the record; restoring verifies bytes and leaves later changes alone.'
+    },
+    pak: {
+      title: 'Export and unpack .pak',
+      body: 'Export a game-ready .pak when you are done (only changed files by default), or unpack someone else\'s pak to see what is inside.'
+    },
+    settings: {
+      title: 'Layout, theme and language',
+      body: 'Three layouts, light/dark theme, primary color and Chinese/English all live in the header. The "?" button opens help and troubleshooting with error-code search.'
+    },
+    done: {
+      title: 'You are all set',
+      body: 'Data (database, backups, paks) lives in "Documents\\Naven" while the program folder only holds the program, so updating never loses it. Replay this tour any time from Help.'
+    }
   },
 
   common: { cancel: 'Cancel', ok: 'OK', close: 'Close', apply: 'Apply', none: '—' }

@@ -28,7 +28,7 @@ function ctxVaries(f: Family) {
 <template>
   <div class="pane">
     <SearchBar />
-    <div class="list">
+    <div class="list" data-tour="list">
       <div v-if="!app.families.length" class="empty fade-in">
         {{ app.data?.empty ? t('lib.none') : t('common.none') }}
       </div>

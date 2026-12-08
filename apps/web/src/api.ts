@@ -130,6 +130,7 @@ export interface Prefs {
   primary: string
   lang: 'zh' | 'en'
   update: UpdatePrefs
+  tourSeen: boolean
 }
 
 export interface UpdateAsset {

@@ -56,6 +56,9 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	if body.Update != nil {
 		prefs.Update = body.Update
 	}
+	if body.TourSeen {
+		prefs.TourSeen = true
+	}
 	if prefs.Update == nil {
 		prefs.Update = config.DefaultUpdatePrefs()
 	}

@@ -687,6 +687,58 @@ input, textarea, .tx, .fam-preview, .csvmeta, .csvname, .hct, .hts, .dock-line {
   white-space: pre-wrap; word-break: break-word; color: var(--nv-text2);
 }
 
+/* ---------------- 新手引导 ---------------- */
+
+.tour {
+  position: fixed; inset: 0; z-index: 3000;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 16px 7vh;
+}
+.tour.card-top { align-items: flex-start; padding-top: 7vh; padding-bottom: 0; }
+
+/* 四块遮罩由 TourOverlay 按高亮区域摆放，围出中间的洞 */
+.tour-shade {
+  position: fixed; z-index: 3000; pointer-events: none;
+  background: rgba(8, 12, 20, 0.6);
+}
+.tour-shade.full { inset: 0; }
+
+.tour-ring {
+  position: fixed; z-index: 3001; pointer-events: none;
+  border: 2px solid var(--nv-primary); border-radius: 12px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--nv-primary) 22%, transparent),
+              0 0 24px color-mix(in srgb, var(--nv-primary) 45%, transparent);
+  transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
+}
+
+.tour-card {
+  position: relative; z-index: 3002;
+  width: min(560px, 94vw);
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 20px 22px 16px;
+  background: var(--nv-panel);
+  border: 1px solid var(--nv-border);
+  border-radius: 14px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+}
+.tour-kicker {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.4px;
+  color: var(--nv-primary);
+}
+.tour-card h2 { margin: 0; font-size: 18px; color: var(--nv-text); }
+.tour-card p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--nv-text2); }
+
+.tour-dots { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0; }
+.tour-dot {
+  width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--nv-border); cursor: pointer;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+.tour-dot.done { background: color-mix(in srgb, var(--nv-primary) 45%, var(--nv-border)); }
+.tour-dot.on { background: var(--nv-primary); transform: scale(1.35); }
+
+.tour-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+
 /* ---------------- 动画 ---------------- */
 
 .fade-in { animation: fade-in 0.25s ease both; }
