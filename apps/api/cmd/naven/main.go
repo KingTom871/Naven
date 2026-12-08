@@ -32,6 +32,7 @@ func main() {
 	paths, err := config.NewPaths(root)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "初始化目录失败：%v\n", err)
+		fmt.Fprintln(os.Stderr, "提示：数据目录固定为 文档\\Naven，不会使用其它位置。如果提示 Access is denied，请检查 Windows 安全中心的「受控文件夹访问」是否拦住了 naven.exe。")
 		os.Exit(1)
 	}
 
