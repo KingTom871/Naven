@@ -86,7 +86,7 @@ overwritten and nothing is imported into the library.
 
 ## Update check
 
-The version button (`v0.2.1`) in the header opens it; a small dot appears when a newer release exists.
+The version button (`v1.0.0`) in the header opens it; a small dot appears when a newer release exists.
 
 - Checks automatically on launch (can be turned off in the dialog) and downloads in the background
 - Click **Install on next launch**; files are replaced the **next time you start Naven**
@@ -118,8 +118,7 @@ Windows Security's "Controlled folder access" blocking `naven.exe` — allow it 
 
 ## Status
 
-`0.2.1`. Adds update checks and install-on-next-launch, the Documents data folder, and the
-full-screen onboarding tour. Rows marked × are later work.
+`1.0.0`, first stable release.
 
 | Capability | Status | Notes |
 | --- | --- | --- |
@@ -129,13 +128,12 @@ full-screen onboarding tour. Rows marked × are later work.
 | History and revert | ✔ | per batch, verified byte-for-byte |
 | Subtitle reading | ✔ | encoding / delimiter / strategy autodetect |
 | Subtitle editing and write-back | ✔ | preview, backup, atomic write |
-| Pak export | ✔ | changed files by default, whole library optional |
 | Three layouts | ✔ | classic / three-column / bottom dock |
 | Light and dark theme | ✔ | circular reveal transition |
 | Chinese and English UI | ✔ | help docs too |
-| Onboarding tour | ✔ | full screen on first launch, replay from Help |
 | Error codes and help | ✔ | NAV-xxxx, copyable report |
-| Update check | ✔ | auto check/download, install on next launch, opt-out |
+| Pak export and unpack | ✔ | packed / unpacked with repak.exe |
+| Update check | ✔ | automatic update check |
 
 ## When something breaks
 
