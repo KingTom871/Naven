@@ -22,7 +22,7 @@ English: [README.en.md](README.en.md)
 5. 选模式，点「替换并写入」，确认后覆盖源文件
 
 替换是**直接覆盖**，不生成副本。第一次动某个文件前，原始音频会备份到
-`程序目录\work\backups\<库名>\audio\`，在「修改历史」里能整批还原。
+`文档\Naven\work\backups\<库名>\audio\`，在「修改历史」里能整批还原。
 
 ## 处理模式
 
@@ -53,7 +53,7 @@ English: [README.en.md](README.en.md)
 
 ## 打包成 .pak
 
-改完音频、台词也同步好之后，点右侧的「导出 .pak」。产物在 `程序目录\work\paks\`：
+改完音频、台词也同步好之后，点右侧的「导出 .pak」。产物在 `文档\Naven\work\paks\`：
 
 ```
 pakchunk999-<你填的名字>.pak
@@ -77,7 +77,7 @@ pak 内的路径是 `ReadyOrNot/Content/VO_PC/<目录名>/<文件>.ogg`，`<目�
 
 - 启动时自动检查（可在弹窗里关掉），发现新版自动下载
 - 下载完点「安排安装」，**下次启动程序时**才替换文件，当前这次照常用
-- 安装只换 `naven.exe`、`web/`、`assets/`、`docs/`、`tools/`，`work/` 和 `文档\Naven` 不碰
+- 安装只换 `naven.exe`、`web/`、`assets/`、`docs/`、`tools/`；数据目录（默认 `文档\Naven`）不碰
 - 更新包带 SHA-256，校验不过不会安装；替换失败会退回去，程序照常启动
 
 国内直连 GitHub 经常不通。更新窗口里可以填代理（例如 `http://127.0.0.1:7890`），
@@ -88,18 +88,18 @@ pak 内的路径是 `ReadyOrNot/Content/VO_PC/<目录名>/<文件>.ogg`，`<目�
 
 ## 文件在哪
 
+**程序目录只放软件本体**，数据库、备份、缓存这些都在文档目录里，换程序、删程序都不会丢。
+
 | 内容 | 位置 |
 | --- | --- |
-| 程序 | `naven.exe` |
-| 前端 | `web/` |
-| 静音素材 | `assets/blank.ogg` |
-| 帮助文档 | `docs/` |
-| 打包工具 | `tools/repak.exe` |
-| 配置（库、主题、布局、语言） | `文档\Naven\` |
-| 数据库、缓存、上传、备份、导出的 pak | `程序目录\work\` |
+| 程序本体 | `naven.exe`、`web/`、`assets/`、`docs/`、`tools/` |
+| 配置（库、主题、布局、语言、更新偏好） | `文档\Naven\config.json`、`prefs.json` |
+| 数据库、缓存、上传、备份、清单、导出的 pak | `文档\Naven\work\` |
 
-配置目录写不进去时（杀毒软件的"受控文件夹访问"经常干这事），会依次退到
-`程序目录\work\config`、`%AppData%\Naven`、`%LocalAppData%\Naven`。
+数据目录默认是 `文档\Naven`。如果文档目录写不进去（杀毒软件的"受控文件夹访问"经常干这事），
+会依次退到 `%AppData%\Naven`、`%LocalAppData%\Naven`，不会回退到程序目录。
+0.1.0 留在程序目录的 `work\` 会在第一次启动时自动搬到数据目录；搬不动就继续用旧位置并打印警告。
+也可以用环境变量 `NAVEN_DATA` 指定数据目录。
 
 ## 目前的状态
 
@@ -146,6 +146,9 @@ dist/tools/        repak.exe 等打包工具
 dist/version.json  版本、commit、构建时间
 release/           只含上面这些的发布目录和 zip（zip 旁带 .sha256）
 ```
+
+运行时数据写到 `文档\Naven`，`dist/` 里不会生成 `work`。要从旧的开发目录升级，
+第一次启动会自动把旧的 `work\` 搬过去。
 
 只跑后端：
 

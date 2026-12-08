@@ -35,19 +35,20 @@ The notification has two buttons:
 
 **Symptom**: adding a folder, switching libraries or changing the theme reports a save failure.
 
-**Cause**: the config directory is not writable. Default is `Documents\Naven`; if that fails the program falls back to `<program>\work\config`, then `%AppData%\Naven`.
+**Cause**: the data folder is not writable. It defaults to `Documents\Naven`; if that fails Naven falls back to `%AppData%\Naven`, then `%LocalAppData%\Naven` — never to the program folder.
 
 **Fix**:
 1. Windows Security → Virus & threat protection → Ransomware protection → Controlled folder access: allow `naven.exe`, or turn it off temporarily
 2. Make sure the program folder is not read-only
 3. If nothing works, move the whole program folder to `D:\Naven`
+4. Config and data live in the data folder (`Documents\Naven` by default); the program folder only holds the program.
 
 ---
 
-## NAV-1002 No usable configuration directory
+## NAV-1002 No usable data directory
 
 **Fix**: check the disk is not full and that `Documents` exists and is writable. You can also set the
-`NAVEN_CONFIG` environment variable to a writable folder before starting.
+`NAVEN_DATA` environment variable (the old `NAVEN_CONFIG` is still accepted) to a writable folder before starting.
 
 ---
 
@@ -111,9 +112,9 @@ Once the lines appear, the setting is remembered.
 
 ## NAV-3003 Backup not found
 
-**Cause**: files under `work\backups\<library>\csv` were deleted.
+**Cause**: files under `data folder\work\backups\<library>\csv` were deleted.
 
-**Fix**: without the backup there is nothing to restore. Avoid cleaning the `work` folder by hand.
+**Fix**: without the backup there is nothing to restore. Avoid cleaning the `work` folder inside the data folder by hand.
 
 ---
 
@@ -177,13 +178,13 @@ format converter and drag it in again.
 
 ## NAV-5002 / NAV-5003 Upload read or save failed
 
-**Fix**: check the file is intact, `work\uploads` is writable and the disk is not full.
+**Fix**: check the file is intact, `data folder\work\uploads` is writable and the disk is not full.
 
 ---
 
 ## NAV-6001 / NAV-6002 / NAV-6003 Failed to save subtitle edits
 
-**Cause**: writing to the database failed — usually `work\app.db` is locked.
+**Cause**: writing to the database failed — usually `data folder\work\app.db` is locked.
 
 **Fix**: close anything holding that file, restart the program.
 
@@ -191,7 +192,7 @@ format converter and drag it in again.
 
 ## NAV-7001 / NAV-7002 / NAV-7003 History failures
 
-**Fix**: same as `NAV-6001` — check `work\app.db` and free disk space.
+**Fix**: same as `NAV-6001` — check `data folder\work\app.db` and free disk space.
 
 ---
 
@@ -210,12 +211,12 @@ format converter and drag it in again.
 
 **Symptom**: export fails right away while creating the staging folder or copying files.
 
-**Cause**: `work\pack` is not writable, or the disk is full. Packing first copies the selected audio
-into `work\pack`, so it needs roughly as much free space as the library itself.
+**Cause**: `data folder\work\pack` is not writable, or the disk is full. Packing first copies the selected audio
+into `data folder\work\pack`, so it needs roughly as much free space as the library itself.
 
 **Fix**:
 1. Check free disk space
-2. Make sure `work` is not read-only
+2. Make sure `work` inside the data folder is not read-only
 3. Add `naven.exe` to the antivirus allow list
 
 ---
@@ -236,9 +237,9 @@ last lines of repak's output.
 
 ## NAV-8004 repak produced no file
 
-**Symptom**: repak reported success but `work\paks` has no pak, or the rename failed.
+**Symptom**: repak reported success but `data folder\work\paks` has no pak, or the rename failed.
 
-**Fix**: check the repak output in **details**; make sure `work\paks` is writable and no same-named file
+**Fix**: check the repak output in **details**; make sure `data folder\work\paks` is writable and no same-named file
 is locked. Restart the program and retry.
 
 ---
@@ -308,7 +309,7 @@ does not hit them; usually the page and the program are out of sync.
 1. Enter a proxy such as `http://127.0.0.1:7890` in the dialog and click **Retry with proxy**
 2. If Clash or similar already enabled the system proxy, plain **Retry with proxy** uses it
 3. Otherwise click **Open in browser**, download the zip from Releases, and replace the program
-   folder by hand (**keep `work/`**)
+   folder by hand; the data folder does not need to be touched
 4. Fully offline: start with `--no-update` or set `NAVEN_NO_UPDATE=1`
 
 ---
@@ -356,7 +357,7 @@ broken — wait for a fix.
 1. Allow the program folder in your antivirus
 2. Close any Explorer window showing the program folder, then start again
 3. Make sure there is free disk space
-4. As a last resort, unzip the release over the folder by hand (**keep `work/` and settings**)
+4. As a last resort, unzip the release over the program folder by hand (the data folder is separate)
 
 Old files stay next to the new ones as `*.old-<version>`; delete them once the new version works.
 

@@ -74,8 +74,8 @@ func main() {
 	}
 
 	url := fmt.Sprintf("http://%s/", addr)
-	fmt.Printf("Naven %s\n程序目录：%s\n用户配置：%s\n工作区：  %s\n服务地址：%s\n",
-		server.Version, paths.Root, paths.Config, paths.Work, url)
+	fmt.Printf("Naven %s\n程序目录：%s\n数据目录：%s\n工作区：  %s\n服务地址：%s\n",
+		server.Version, paths.Root, paths.Data, paths.Work, url)
 	fmt.Println("（Ctrl+C 结束）")
 
 	if !*noBrowser {

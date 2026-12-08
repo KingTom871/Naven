@@ -258,4 +258,4 @@ if (zip.status === 0 && existsSync(zipPath)) {
 console.log(`✓ ${join(root, 'dist', 'web')}  (前端目录)`)
 console.log(`✓ ${join(root, 'dist', 'docs')}  (排查文档)`)
 if (toolsOk) console.log(`✓ ${join(root, 'dist', 'tools')}  (repak 等打包工具)`)
-console.log('\n发布用 release/ 里的目录或 zip；dist/ 是开发工作区，含调试产生的 work/ 数据。')
+console.log('\n发布用 release/ 里的目录或 zip；dist/ 是开发工作区，运行时数据写到文档目录（默认 文档\\Naven）。')

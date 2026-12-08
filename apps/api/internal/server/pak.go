@@ -46,7 +46,7 @@ type pakRequest struct {
 
 // handlePak 把素材库变成可以在游戏里替换的 .pak。
 //
-// 流程：挑文件 -> 按 pak 内路径复制到 work/pack 下的暂存目录 -> 调 repak.exe -> 产物放 work/paks。
+// 流程：挑文件 -> 按 pak 内路径复制到数据目录的 work/pack 暂存目录 -> 调 repak.exe -> 产物放数据目录的 work/paks。
 // 直接用 repak 打包素材库本身不行：pak 内路径要带 ReadyOrNot/Content/VO_PC/<语音集>/ 前缀。
 func (s *Server) handlePak(w http.ResponseWriter, r *http.Request) {
 	var req pakRequest
@@ -87,7 +87,7 @@ func (s *Server) handlePak(w http.ResponseWriter, r *http.Request) {
 	keys, skipped, err := s.pakKeys(lib, req.All)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, apperr.New(apperr.PakStage, "读取待打包列表失败").
-			WithHint("work\\app.db 可能被占用，重启程序后重试").WithTech(err.Error()))
+			WithHint("数据目录\\work\\app.db 可能被占用，重启程序后重试").WithTech(err.Error()))
 		return
 	}
 	if len(keys) == 0 {
@@ -108,7 +108,7 @@ func (s *Server) handlePak(w http.ResponseWriter, r *http.Request) {
 	staging := filepath.Join(stage, filepath.FromSlash(pakContentRoot), set)
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		fail(w, http.StatusInternalServerError, apperr.New(apperr.PakStage, "建暂存目录失败").
-			WithHint("检查 work\\pack 是否可写、磁盘是否还有空间").WithTech(err.Error()))
+			WithHint("检查数据目录\\work\\pack 是否可写、磁盘是否还有空间").WithTech(err.Error()))
 		return
 	}
 	// 日志放在暂存目录旁边：放进暂存目录会被 repak 当成内容打进去
@@ -124,7 +124,7 @@ func (s *Server) handlePak(w http.ResponseWriter, r *http.Request) {
 		src := filepath.Join(lib.Path, key+".ogg")
 		if err := safefile.Copy(src, filepath.Join(staging, key+".ogg")); err != nil {
 			fail(w, http.StatusInternalServerError, apperr.New(apperr.PakStage, "复制到暂存目录失败："+key).
-				WithHint("检查 work\\pack 是否可写、磁盘是否够用").WithTech(err.Error()))
+				WithHint("检查数据目录\\work\\pack 是否可写、磁盘是否够用").WithTech(err.Error()))
 			return
 		}
 		copied++
@@ -168,7 +168,7 @@ func (s *Server) handlePak(w http.ResponseWriter, r *http.Request) {
 	out := filepath.Join(s.paths.Packs, pakName)
 	if err := os.MkdirAll(s.paths.Packs, 0o755); err != nil {
 		fail(w, http.StatusInternalServerError, apperr.New(apperr.PakStage, "建输出目录失败").
-			WithHint("检查 work\\paks 是否可写").WithTech(err.Error()))
+			WithHint("检查数据目录\\work\\paks 是否可写").WithTech(err.Error()))
 		return
 	}
 	// 先写到 .part 再改名：打包失败时上一次的产物还在
@@ -212,7 +212,7 @@ func (s *Server) handlePak(w http.ResponseWriter, r *http.Request) {
 		if err := os.Rename(tmpOut, out); err != nil {
 			_ = os.Remove(tmpOut)
 			fail(w, http.StatusInternalServerError, apperr.New(apperr.PakOutput, "产物改名失败").
-				WithHint("work\\paks 里可能有同名文件被占用").WithTech(err.Error()))
+				WithHint("数据目录\\work\\paks 里可能有同名文件被占用").WithTech(err.Error()))
 			return
 		}
 	}

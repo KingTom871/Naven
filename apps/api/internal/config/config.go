@@ -12,6 +12,8 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -67,7 +69,8 @@ func DefaultPrefs() Prefs {
 }
 
 type Paths struct {
-	Root      string
+	Root      string // 程序目录：只放 exe、web、assets、docs、tools
+	Data      string // 数据目录：默认 文档\Naven
 	Web       string
 	Assets    string
 	BlankOGG  string
@@ -79,7 +82,17 @@ type Paths struct {
 	Packs     string // 导出的 .pak
 	PackWork  string // 打包暂存目录（打完就删）
 	Update    string // 检查更新、下载与暂存
-	Config    string // 用户配置目录
+	Config    string // 用户配置目录（默认与 Data 相同）
+}
+
+func (p *Paths) deriveWorkPaths() {
+	p.Cache = filepath.Join(p.Work, "cache")
+	p.Uploads = filepath.Join(p.Work, "uploads")
+	p.Backups = filepath.Join(p.Work, "backups")
+	p.Manifests = filepath.Join(p.Work, "manifests")
+	p.Packs = filepath.Join(p.Work, "paks")
+	p.PackWork = filepath.Join(p.Work, "pack")
+	p.Update = filepath.Join(p.Work, "update")
 }
 
 // ResolveRoot 找程序目录：优先可执行文件旁边，其次当前目录。
@@ -124,48 +137,165 @@ func DocumentsDir() (string, bool) {
 	return "", false
 }
 
+// ResolveDataDir 找用户数据目录：文档\Naven，其次 %AppData%\Naven、
+// %LocalAppData%\Naven。绝不回退到程序目录——程序目录只放软件本体。
+// NAVEN_DATA 可以强制指定（NAVEN_CONFIG 是旧名字，仍然认）。
+func ResolveDataDir() (string, bool) {
+	if v := os.Getenv("NAVEN_DATA"); v != "" {
+		if dir, ok := FirstWritable([]string{v}); ok {
+			return dir, true
+		}
+		return filepath.Clean(v), false
+	}
+	if v := os.Getenv("NAVEN_CONFIG"); v != "" {
+		if dir, ok := FirstWritable([]string{v}); ok {
+			return dir, true
+		}
+		return filepath.Clean(v), false
+	}
+	var candidates []string
+	if docs, ok := DocumentsDir(); ok {
+		candidates = append(candidates, filepath.Join(docs, "Naven"))
+	}
+	if base, err := os.UserConfigDir(); err == nil {
+		candidates = append(candidates, filepath.Join(base, "Naven"))
+	}
+	if base := os.Getenv("LOCALAPPDATA"); base != "" {
+		candidates = append(candidates, filepath.Join(base, "Naven"))
+	}
+	return FirstWritable(candidates)
+}
+
 func NewPaths(root string) (Paths, error) {
 	p := Paths{
-		Root:      root,
-		Web:       filepath.Join(root, "web"),
-		Assets:    filepath.Join(root, "assets"),
-		BlankOGG:  filepath.Join(root, "assets", "blank.ogg"),
-		Work:      filepath.Join(root, "work"),
-		Cache:     filepath.Join(root, "work", "cache"),
-		Uploads:   filepath.Join(root, "work", "uploads"),
-		Backups:   filepath.Join(root, "work", "backups"),
-		Manifests: filepath.Join(root, "manifests"),
-		Packs:     filepath.Join(root, "work", "paks"),
-		PackWork:  filepath.Join(root, "work", "pack"),
-		Update:    filepath.Join(root, "work", "update"),
+		Root:     root,
+		Web:      filepath.Join(root, "web"),
+		Assets:   filepath.Join(root, "assets"),
+		BlankOGG: filepath.Join(root, "assets", "blank.ogg"),
 	}
-	for _, d := range []string{p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests, p.Packs, p.PackWork, p.Update} {
+
+	data, ok := ResolveDataDir()
+	if !ok {
+		return p, errors.New("没有可写的数据目录（文档 或 %AppData%\\Naven）")
+	}
+	p.Data = data
+	p.Config = data
+	p.Work = filepath.Join(data, "work")
+	p.deriveWorkPaths()
+
+	// 0.1.0 的数据在程序目录下。第一次运行新版本时搬过去，搬不动就继续用旧目录，
+	// 宁可程序目录不干净，也不能让用户的历史和备份"消失"。
+	legacyWork := filepath.Join(root, "work")
+	if dirExists(legacyWork) && dirExists(p.Work) && !dirEmpty(p.Work) {
+		fmt.Fprintf(os.Stderr, "程序目录的旧 work 与数据目录同时存在，已跳过迁移：%s\n", legacyWork)
+	}
+	if err := migrateDir(legacyWork, p.Work); err != nil {
+		fmt.Fprintf(os.Stderr, "迁移旧 work 目录失败，继续使用 %s：%v\n", legacyWork, err)
+		p.Work = legacyWork
+		p.deriveWorkPathsFromLegacy()
+	} else if err := migrateDir(filepath.Join(root, "manifests"), p.Manifests); err != nil {
+		fmt.Fprintf(os.Stderr, "迁移旧 manifests 目录失败：%v\n", err)
+	}
+
+	for _, d := range []string{p.Data, p.Work, p.Cache, p.Uploads, p.Backups, p.Manifests, p.Packs, p.PackWork, p.Update} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return p, err
 		}
 	}
+	return p, nil
+}
 
-	// 配置优先放文档目录；没权限或不存在就退回程序目录，别让程序起不来
-	fallback := filepath.Join(root, "work", "config")
-	p.Config = fallback
-	if custom := os.Getenv("NAVEN_CONFIG"); custom != "" {
-		if err := os.MkdirAll(custom, 0o755); err == nil {
-			p.Config = custom
-			return p, nil
+// deriveWorkPathsFromLegacy 是迁移失败时的兜底布局：work 和 manifests 还在程序目录。
+func (p *Paths) deriveWorkPathsFromLegacy() {
+	p.Cache = filepath.Join(p.Work, "cache")
+	p.Uploads = filepath.Join(p.Work, "uploads")
+	p.Backups = filepath.Join(p.Work, "backups")
+	p.Manifests = filepath.Join(p.Root, "manifests")
+	p.Packs = filepath.Join(p.Work, "paks")
+	p.PackWork = filepath.Join(p.Work, "pack")
+	p.Update = filepath.Join(p.Work, "update")
+}
+
+// migrateDir 把旧目录搬进数据目录。目标已有内容时跳过，避免覆盖用户数据。
+func migrateDir(src, dst string) error {
+	if !dirExists(src) {
+		return nil
+	}
+	if dirExists(dst) {
+		if !dirEmpty(dst) {
+			return nil
 		}
+		_ = os.Remove(dst)
 	}
-	if docs, ok := DocumentsDir(); ok {
-		candidate := filepath.Join(docs, "Naven")
-		if dir, ok := FirstWritable([]string{candidate}); ok {
-			p.Config = dir
-			return p, nil
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	// 同盘直接改名，快且原子
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	// 跨盘：先复制到临时目录，成功了再换名、再删旧目录
+	tmp := dst + ".migrating"
+	_ = os.RemoveAll(tmp)
+	if err := copyTree(src, tmp); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		_ = os.RemoveAll(tmp)
+		return err
+	}
+	return os.RemoveAll(src)
+}
+
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
+}
+
+func dirEmpty(p string) bool {
+	entries, err := os.ReadDir(p)
+	return err == nil && len(entries) == 0
+}
+
+// copyTree 用于跨盘迁移，保留基本的文件权限。
+func copyTree(src, dst string) error {
+	st, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if st.IsDir() {
+		if err := os.MkdirAll(dst, 0o755); err != nil {
+			return err
 		}
+		entries, err := os.ReadDir(src)
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if err := copyTree(filepath.Join(src, e.Name()), filepath.Join(dst, e.Name())); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-	if dir, ok := FirstWritable(FallbackConfigDirs(p)); ok {
-		p.Config = dir
-		return p, nil
+	in, err := os.Open(src)
+	if err != nil {
+		return err
 	}
-	return p, errors.New("没有可写的配置目录")
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, st.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 func (p Paths) ConfigFile() string { return filepath.Join(p.Config, "config.json") }
@@ -224,8 +354,9 @@ func LoadPrefs(p Paths) Prefs {
 func SavePrefs(p Paths, prefs Prefs) error { return writeJSON(p.PrefsFile(), prefs) }
 
 // FallbackConfigDirs 返回配置目录写不进去时的备用位置，按优先级排列。
+// 只在用户目录之间回退，不碰程序目录。
 func FallbackConfigDirs(p Paths) []string {
-	dirs := []string{filepath.Join(p.Root, "work", "config")}
+	dirs := []string{p.Data}
 	if base, err := os.UserConfigDir(); err == nil {
 		dirs = append(dirs, filepath.Join(base, "Naven"))
 	}

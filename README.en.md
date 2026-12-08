@@ -25,7 +25,7 @@ which reads public GitHub Release metadata and sends no local data.
 5. Pick a mode, click **Replace & write**, confirm
 
 Replacement **overwrites the source files** — no copies. Before the first replacement of a
-file its original audio is backed up to `<program>\work\backups\<library>\audio\`, and the
+file its original audio is backed up to `Documents\Naven\work\backups\<library>\audio\`, and the
 whole batch can be reverted from the history panel.
 
 ## Modes
@@ -60,7 +60,7 @@ the file and writes it atomically.
 ## Exporting a .pak
 
 Once the audio is replaced and the subtitles are synced, click **Export .pak** in the side panel.
-The result lands in `<program>\work\paks\`:
+The result lands in `Documents\Naven\work\paks\`:
 
 ```
 pakchunk999-<the name you type>.pak
@@ -87,8 +87,8 @@ The version button (`v0.1.0`) in the header opens it; a small dot appears when a
 
 - Checks automatically on launch (can be turned off in the dialog) and downloads in the background
 - Click **Install on next launch**; files are replaced the **next time you start Naven**
-- Only `naven.exe`, `web/`, `assets/`, `docs/` and `tools/` are replaced; `work/` and
-  `Documents\Naven\` are untouched
+- Only `naven.exe`, `web/`, `assets/`, `docs/` and `tools/` are replaced; the data folder
+  (`Documents\Naven` by default) is untouched
 - Packages are verified with SHA-256; a bad package is refused and a failed install rolls back
 
 GitHub is often unreachable from mainland China. Enter a proxy (e.g. `http://127.0.0.1:7890`)
@@ -99,19 +99,20 @@ For fully offline machines, start with `--no-update` or set `NAVEN_NO_UPDATE=1`.
 
 ## Where files live
 
+**The program folder only holds the program itself.** Databases, backups and caches live in
+Documents, so replacing or deleting the program never loses them.
+
 | What | Where |
 | --- | --- |
-| Program | `naven.exe` |
-| Frontend | `web/` |
-| Silent clip | `assets/blank.ogg` |
-| Help docs | `docs/` |
-| Packer | `tools/repak.exe` |
-| Settings (libraries, theme, layout, language) | `Documents\Naven\` |
-| Database, cache, uploads, backups, exported paks | `<program>\work\` |
+| Program | `naven.exe`, `web/`, `assets/`, `docs/`, `tools/` |
+| Settings (libraries, theme, layout, language, updates) | `Documents\Naven\config.json`, `prefs.json` |
+| Database, cache, uploads, backups, manifests, exported paks | `Documents\Naven\work\` |
 
-If the settings folder is not writable — antivirus "controlled folder access" often causes
-this — it falls back to `<program>\work\config`, then `%AppData%\Naven`, then
-`%LocalAppData%\Naven`.
+The data folder defaults to `Documents\Naven`. If Documents is not writable — antivirus
+"controlled folder access" often causes this — it falls back to `%AppData%\Naven`, then
+`%LocalAppData%\Naven`, never to the program folder. A `work\` left by 0.1.0 is moved into the
+data folder on first launch; if that fails it keeps using the old spot and prints a warning.
+Set `NAVEN_DATA` to override the data folder.
 
 ## Status
 
@@ -159,6 +160,9 @@ dist/tools/        repak.exe and friends
 dist/version.json  version, commit, build time
 release/           clean folder and zip (with a .sha256 next to the zip)
 ```
+
+Runtime data goes to `Documents\Naven`; `dist/` no longer gets a `work` folder. On first launch,
+an existing `work\` is moved there automatically.
 
 Backend only:
 

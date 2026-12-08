@@ -106,7 +106,7 @@ const zh = {
   build: {
     action: '替换并写入',
     confirmTitle: '确认覆盖源文件',
-    confirmBody: '将直接覆盖 {n} 个文件。第一次替换某个文件前会把原始音频备份到 work/backups，可在历史里还原。',
+    confirmBody: '将直接覆盖 {n} 个文件。第一次替换某个文件前会把原始音频备份到数据目录的 work/backups，可在历史里还原。',
     ok: '已替换 {n} 个文件',
     backups: '新增备份 {n}',
     running: '正在写入…',
@@ -116,7 +116,7 @@ const zh = {
   pak: {
     title: '导出 .pak',
     action: '导出 .pak',
-    hint: '默认只打改动过的文件，产物在 work\\paks',
+    hint: '默认只打改动过的文件，产物在数据目录的 work\\paks',
     nameLabel: '名称',
     nameHint: '产物：{name}',
     all: '整库打包',
@@ -226,7 +226,7 @@ const zh = {
     autoDownload: '自动下载更新',
     failed: '更新失败',
     installed: '已更新到 {v}',
-    installHint: '安装只替换程序文件，work 目录和配置不受影响',
+    installHint: '安装只替换程序文件，数据目录不受影响',
     copy: '复制详情',
     copied: '已复制',
     notUpdatable: '当前是开发/绿色运行方式，自动安装被禁用；请手动下载覆盖'
@@ -351,7 +351,7 @@ const en: typeof zh = {
   pak: {
     title: 'Export .pak',
     action: 'Export .pak',
-    hint: 'Only changed files by default; output goes to work\\paks',
+    hint: 'Only changed files by default; output goes to the data folder (work\\paks)',
     nameLabel: 'Name',
     nameHint: 'Output: {name}',
     all: 'Whole library',

@@ -145,7 +145,7 @@ func (s *Server) handleBuild(w http.ResponseWriter, r *http.Request) {
 	buildID, err := s.store.AddBuild(lib.ID, req.Mode, counts, replaced,
 		lib.ID+"/"+manName, items, time.Since(started).Seconds())
 	if err != nil {
-		fail(w, http.StatusInternalServerError, apperr.New(apperr.HistoryAdd, "记录失败").WithHint("work\\app.db 可能被占用").WithTech(err.Error()))
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.HistoryAdd, "记录失败").WithHint("数据目录\\work\\app.db 可能被占用").WithTech(err.Error()))
 		return
 	}
 	s.InvalidateIndex()

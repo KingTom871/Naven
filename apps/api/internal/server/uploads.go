@@ -150,7 +150,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	id := newID()
 	if err := os.WriteFile(filepath.Join(s.paths.Uploads, id+"__"+name), body, 0o644); err != nil {
-		fail(w, http.StatusInternalServerError, apperr.New(apperr.UploadSave, "保存失败").WithHint("检查 work\\uploads 是否有写权限").WithTech(err.Error()))
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.UploadSave, "保存失败").WithHint("检查数据目录\\work\\uploads 是否有写权限").WithTech(err.Error()))
 		return
 	}
 	s.uploadMu.Lock()

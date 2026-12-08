@@ -177,7 +177,7 @@ func (s *Server) handleWriteback(w http.ResponseWriter, r *http.Request) {
 
 	bak, err := safefile.Backup(t.Profile.Path, filepath.Join(s.paths.BackupDir(lib.ID), "csv"))
 	if err != nil {
-		fail(w, http.StatusInternalServerError, apperr.New(apperr.CsvBackupFail, "备份失败").WithHint("检查 work\\backups 是否可写").WithTech(err.Error()))
+		fail(w, http.StatusInternalServerError, apperr.New(apperr.CsvBackupFail, "备份失败").WithHint("检查数据目录\\work\\backups 是否可写").WithTech(err.Error()))
 		return
 	}
 	if err := safefile.WriteAtomic(t.Profile.Path, plan.NewBytes); err != nil {
