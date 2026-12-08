@@ -61,20 +61,6 @@ func (s *Server) handlePrefsSet(w http.ResponseWriter, r *http.Request) {
 	}
 	s.prefs = prefs
 	err := config.SavePrefs(s.paths, prefs)
-	if err != nil {
-		// 文档目录不可写时，换到备用目录继续用，别每次保存都失败
-		for _, dir := range config.FallbackConfigDirs(s.paths) {
-			if dir == s.paths.Config {
-				continue
-			}
-			s.paths.Config = dir
-			if e := config.SavePrefs(s.paths, prefs); e == nil {
-				err = nil
-				_ = s.saveConfig()
-				break
-			}
-		}
-	}
 	s.mu.Unlock()
 	s.upd.SetProxy(prefs.Update.Proxy)
 	if err != nil {

@@ -35,7 +35,7 @@ The notification has two buttons:
 
 **Symptom**: adding a folder, switching libraries or changing the theme reports a save failure.
 
-**Cause**: the data folder is not writable. It defaults to `Documents\Naven`; if that fails Naven falls back to `%AppData%\Naven`, then `%LocalAppData%\Naven` — never to the program folder.
+**Cause**: `Documents\Naven` could not be created or is not writable. Naven only uses this folder and never falls back to `%AppData%` or the program folder.
 
 **Fix**:
 1. Windows Security → Virus & threat protection → Ransomware protection → Controlled folder access: allow `naven.exe`, or turn it off temporarily
@@ -47,8 +47,10 @@ The notification has two buttons:
 
 ## NAV-1002 No usable data directory
 
-**Fix**: check the disk is not full and that `Documents` exists and is writable. You can also set the
-`NAVEN_DATA` environment variable (the old `NAVEN_CONFIG` is still accepted) to a writable folder before starting.
+**Fix**: check the disk is not full and that `Documents` exists and is writable. The startup error
+prints the full path and system error; if it says access denied, allow `naven.exe` under Windows
+Security → Virus & threat protection → Ransomware protection → Controlled folder access. There is
+**no fallback directory** and no environment override.
 
 ---
 
